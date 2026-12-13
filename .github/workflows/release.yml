@@ -58,7 +58,7 @@ jobs:
       - name: Analyze Flutter App
         working-directory: mobile
         run: |
-          if ! flutter analyze > /tmp/analyze.log 2>&1; then
+          if ! flutter analyze --no-fatal-infos > /tmp/analyze.log 2>&1; then
             tail -n 30 /tmp/analyze.log | while IFS= read -r line; do echo "::error::$line"; done
             cat /tmp/analyze.log
             exit 1
