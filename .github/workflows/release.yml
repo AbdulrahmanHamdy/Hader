@@ -61,7 +61,6 @@ jobs:
           flutter test
 
       - name: Decode Release Keystore (if configured in Secrets)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         working-directory: mobile/android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -69,13 +68,17 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_B64" | base64 --decode > app/release.jks
-          cat <<EOF > key.properties
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > app/release.jks
+            cat <<EOF > key.properties
           storePassword=$KEYSTORE_PASSWORD
           keyPassword=$KEY_PASSWORD
           keyAlias=$KEY_ALIAS
           storeFile=release.jks
           EOF
+          else
+            echo "ANDROID_KEYSTORE_BASE64 not set; falling back to debug signing."
+          fi
 
       - name: Build Obfuscated Release APK & AAB
         working-directory: mobile
@@ -83,7 +86,7 @@ jobs:
           flutter build apk --release --obfuscate --split-debug-info=build/symbols/android --dart-define=API_BASE_URL=https://hadeer.runasp.net
           flutter build appbundle --release --obfuscate --split-debug-info=build/symbols/android --dart-define=API_BASE_URL=https://hadeer.runasp.net
 
-      - name: Rename Release Outputs
+      - name: Package Release Outputs
         working-directory: mobile
         run: |
           mkdir -p dist
@@ -98,11 +101,11 @@ jobs:
           path: mobile/dist/*
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
-          name: Hader ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          tag_name: ${{ github.event.inputs.release_tag != '' && github.event.inputs.release_tag || github.ref_name }}
+          name: Hader ${{ github.event.inputs.release_tag != '' && github.event.inputs.release_tag || github.ref_name }}
           generate_release_notes: true
           files: |
             mobile/dist/hader-android-release.apk
