@@ -5,3 +5,6 @@
 -keep class io.flutter.view.** { *; }
 -keep class io.flutter.** { *; }
 -keep class androidx.biometric.** { *; }
+
+# Flutter embedding optional Play Core deferred-component references
+-dontwarn com.google.android.play.core.**
