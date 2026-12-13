@@ -45,6 +45,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.50.2'
           channel: 'stable'
           cache: true
 
@@ -54,18 +55,30 @@ jobs:
           flutter pub get
           flutter gen-l10n
 
-      - name: Analyze & Test Flutter App
+      - name: Analyze Flutter App
         working-directory: mobile
         run: |
-          flutter analyze
-          flutter test
+          if ! flutter analyze > /tmp/analyze.log 2>&1; then
+            tail -n 30 /tmp/analyze.log | while IFS= read -r line; do echo "::error::$line"; done
+            cat /tmp/analyze.log
+            exit 1
+          fi
+
+      - name: Test Flutter App
+        working-directory: mobile
+        run: |
+          if ! flutter test > /tmp/test.log 2>&1; then
+            tail -n 40 /tmp/test.log | while IFS= read -r line; do echo "::error::$line"; done
+            cat /tmp/test.log
+            exit 1
+          fi
 
       - name: Decode Release Keystore (if configured in Secrets)
         working-directory: mobile/android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
