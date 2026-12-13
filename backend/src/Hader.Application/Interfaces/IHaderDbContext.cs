@@ -1,0 +1,25 @@
+using Hader.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hader.Application.Interfaces;
+
+public interface IHaderDbContext
+{
+    DbSet<User> Users { get; }
+    DbSet<Device> Devices { get; }
+    DbSet<AuthChallenge> AuthChallenges { get; }
+    DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<RecoveryCode> RecoveryCodes { get; }
+    DbSet<CompanySettings> CompanySettings { get; }
+    DbSet<Holiday> Holidays { get; }
+    DbSet<Attendance> Attendances { get; }
+    DbSet<AuditLog> AuditLogs { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Atomically marks an unused, unexpired challenge as used to prevent double-spend / race conditions.
+    /// Returns true if exactly one row was updated.
+    /// </summary>
+    Task<bool> TryConsumeChallengeAsync(Guid challengeId, Guid userId, Guid deviceId, DateTime utcNow, CancellationToken cancellationToken = default);
+}

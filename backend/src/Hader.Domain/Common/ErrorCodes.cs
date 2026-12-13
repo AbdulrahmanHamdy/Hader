@@ -1,0 +1,38 @@
+namespace Hader.Domain.Common;
+
+/// <summary>
+/// Stable machine-readable error codes returned inside ProblemDetails extensions
+/// so mobile clients can localize errors cleanly in Arabic and English.
+/// </summary>
+public static class ErrorCodes
+{
+    public const string ValidationError = "VALIDATION_ERROR";
+    public const string InvalidCredentials = "INVALID_CREDENTIALS";
+    public const string AccountInactive = "ACCOUNT_INACTIVE";
+    public const string AccountLocked = "ACCOUNT_LOCKED";
+    public const string PasswordChangeRequired = "PASSWORD_CHANGE_REQUIRED";
+    public const string DeviceNotRegistered = "DEVICE_NOT_REGISTERED";
+    public const string DeviceRevoked = "DEVICE_REVOKED";
+    public const string DeviceAlreadyRegistered = "DEVICE_ALREADY_REGISTERED";
+    public const string ChallengeNotFound = "CHALLENGE_NOT_FOUND";
+    public const string ChallengeExpired = "CHALLENGE_EXPIRED";
+    public const string ChallengeAlreadyUsed = "CHALLENGE_ALREADY_USED";
+    public const string ChallengePurposeMismatch = "CHALLENGE_PURPOSE_MISMATCH";
+    public const string InvalidSignature = "INVALID_SIGNATURE";
+    public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
+    public const string TokenReuseDetected = "TOKEN_REUSE_DETECTED";
+    public const string InvalidRecoveryCode = "INVALID_RECOVERY_CODE";
+    public const string RecoveryNotAllowed = "RECOVERY_NOT_ALLOWED";
+    public const string MockLocationDetected = "MOCK_LOCATION_DETECTED";
+    public const string GpsAccuracyTooLow = "GPS_ACCURACY_TOO_LOW";
+    public const string OutsideGeofence = "OUTSIDE_GEOFENCE";
+    public const string AlreadyCheckedIn = "ALREADY_CHECKED_IN";
+    public const string NotCheckedIn = "NOT_CHECKED_IN";
+    public const string AlreadyCheckedOut = "ALREADY_CHECKED_OUT";
+    public const string NotFound = "NOT_FOUND";
+    public const string Conflict = "CONFLICT";
+    public const string Forbidden = "FORBIDDEN";
+    public const string Unauthorized = "UNAUTHORIZED";
+    public const string RateLimitExceeded = "RATE_LIMIT_EXCEEDED";
+    public const string InternalError = "INTERNAL_ERROR";
+}
