@@ -109,7 +109,7 @@ jobs:
         working-directory: mobile
         run: |
           if ! (flutter build apk --release --obfuscate --split-debug-info=build/symbols/android --dart-define=API_BASE_URL=https://hadeer.runasp.net && flutter build appbundle --release --obfuscate --split-debug-info=build/symbols/android --dart-define=API_BASE_URL=https://hadeer.runasp.net) > /tmp/build.log 2>&1; then
-            tail -n 35 /tmp/build.log | while IFS= read -r line; do echo "::error::$line"; done
+            tail -n 80 /tmp/build.log | while IFS= read -r line; do echo "::error::$line"; done
             cat /tmp/build.log
             exit 1
           fi
