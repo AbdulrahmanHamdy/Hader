@@ -15,6 +15,11 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
         services.AddScoped<AttendanceService>();
         services.AddScoped<AdminService>();
+        services.AddScoped<LeaveService>();
+        services.AddScoped<CorrectionService>();
+        services.AddScoped<NotificationService>();
+        services.AddScoped<AnnouncementService>();
+        services.AddScoped<PayrollService>();
         return services;
     }
 }

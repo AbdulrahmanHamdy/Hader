@@ -1216,6 +1216,744 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الكيان'**
   String get auditEntityLabel;
+
+  /// No description provided for @errOverlappingLeave.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتعارض هذا الطلب مع إجازة أو إذن آخر قائم.'**
+  String get errOverlappingLeave;
+
+  /// No description provided for @errInsufficientBalance.
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد الإجازات غير كافٍ لهذا الطلب.'**
+  String get errInsufficientBalance;
+
+  /// No description provided for @errInvalidFileType.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع الملف غير مدعوم. المسموح PDF أو JPG أو PNG فقط.'**
+  String get errInvalidFileType;
+
+  /// No description provided for @errFileTooLarge.
+  ///
+  /// In ar, this message translates to:
+  /// **'حجم الملف يتجاوز الحد الأقصى (5 ميجابايت).'**
+  String get errFileTooLarge;
+
+  /// No description provided for @errConcurrencyConflict.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تعديل الطلب من جلسة أخرى. يرجى التحديث والمحاولة.'**
+  String get errConcurrencyConflict;
+
+  /// No description provided for @navLeaves.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإجازات'**
+  String get navLeaves;
+
+  /// No description provided for @leaveManagementTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبات الإجازات والأذونات'**
+  String get leaveManagementTitle;
+
+  /// No description provided for @leaveBalancesTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأرصدة'**
+  String get leaveBalancesTab;
+
+  /// No description provided for @leaveRequestsTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطلبات'**
+  String get leaveRequestsTab;
+
+  /// No description provided for @annualLeaveBalance.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإجازة السنوية'**
+  String get annualLeaveBalance;
+
+  /// No description provided for @sickLeaveBalance.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإجازة المرضية'**
+  String get sickLeaveBalance;
+
+  /// No description provided for @remainingOfTotal.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقي {remaining} من {total} يوم'**
+  String remainingOfTotal(String remaining, String total);
+
+  /// No description provided for @newLeaveRequestButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب إجازة / إذن'**
+  String get newLeaveRequestButton;
+
+  /// No description provided for @leaveTypeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوع الطلب'**
+  String get leaveTypeLabel;
+
+  /// No description provided for @leaveTypeAnnual.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجازة سنوية'**
+  String get leaveTypeAnnual;
+
+  /// No description provided for @leaveTypeSick.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجازة مرضية'**
+  String get leaveTypeSick;
+
+  /// No description provided for @leaveTypeUnpaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجازة بدون راتب'**
+  String get leaveTypeUnpaid;
+
+  /// No description provided for @leaveTypeLatePerm.
+  ///
+  /// In ar, this message translates to:
+  /// **'إذن تأخير'**
+  String get leaveTypeLatePerm;
+
+  /// No description provided for @leaveTypeEarlyPerm.
+  ///
+  /// In ar, this message translates to:
+  /// **'إذن انصراف مبكر'**
+  String get leaveTypeEarlyPerm;
+
+  /// No description provided for @statusPending.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيد المراجعة'**
+  String get statusPending;
+
+  /// No description provided for @statusApproved.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقبول'**
+  String get statusApproved;
+
+  /// No description provided for @statusRejected.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرفوض'**
+  String get statusRejected;
+
+  /// No description provided for @statusCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغي'**
+  String get statusCancelled;
+
+  /// No description provided for @startDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'من تاريخ'**
+  String get startDateLabel;
+
+  /// No description provided for @endDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى تاريخ'**
+  String get endDateLabel;
+
+  /// No description provided for @permissionDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'التاريخ'**
+  String get permissionDateLabel;
+
+  /// No description provided for @permissionMinutesLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المدة (بالدقائق)'**
+  String get permissionMinutesLabel;
+
+  /// No description provided for @reasonLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'السبب'**
+  String get reasonLabel;
+
+  /// No description provided for @attachFileButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرفاق ملف (PDF/JPG/PNG حتى 5 ميجا)'**
+  String get attachFileButton;
+
+  /// No description provided for @viewAttachmentButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض المرفق'**
+  String get viewAttachmentButton;
+
+  /// No description provided for @cancelRequestButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الطلب'**
+  String get cancelRequestButton;
+
+  /// No description provided for @approveButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'موافقة'**
+  String get approveButton;
+
+  /// No description provided for @rejectButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'رفض'**
+  String get rejectButton;
+
+  /// No description provided for @rejectionReasonLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب الرفض (إلزامي)'**
+  String get rejectionReasonLabel;
+
+  /// No description provided for @cancelApprovedLeaveButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الإجازة واستعادة الرصيد'**
+  String get cancelApprovedLeaveButton;
+
+  /// No description provided for @setBalanceTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعيين رصيد الإجازات'**
+  String get setBalanceTitle;
+
+  /// No description provided for @annualTotalDaysLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجمالي أيام السنوية'**
+  String get annualTotalDaysLabel;
+
+  /// No description provided for @sickTotalDaysLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجمالي أيام المرضية'**
+  String get sickTotalDaysLabel;
+
+  /// No description provided for @noLeaveRequestsFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد طلبات إجازة أو أذونات'**
+  String get noLeaveRequestsFound;
+
+  /// No description provided for @deductedDaysSummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'أيام مخصومة: {days}'**
+  String deductedDaysSummary(String days);
+
+  /// No description provided for @errCorrectionWindow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ التعديل خارج الفترة المسموح بها (آخر 7 أيام).'**
+  String get errCorrectionWindow;
+
+  /// No description provided for @errPendingCorrectionExists.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوجد طلب تصحيح قيد المراجعة لهذا اليوم بالفعل.'**
+  String get errPendingCorrectionExists;
+
+  /// No description provided for @correctionRequestsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبات تصحيح الحضور'**
+  String get correctionRequestsTitle;
+
+  /// No description provided for @newCorrectionButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب تصحيح حضور'**
+  String get newCorrectionButton;
+
+  /// No description provided for @originalTimesLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المسجل حالياً'**
+  String get originalTimesLabel;
+
+  /// No description provided for @proposedTimesLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المقترح'**
+  String get proposedTimesLabel;
+
+  /// No description provided for @noCorrectionsFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد طلبات تصحيح حضور'**
+  String get noCorrectionsFound;
+
+  /// No description provided for @correctionWindowDaysLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدة السماح لطلب التصحيح (أيام)'**
+  String get correctionWindowDaysLabel;
+
+  /// No description provided for @selectAtLeastOneTime.
+  ///
+  /// In ar, this message translates to:
+  /// **'يرجى تحديد وقت حضور أو انصراف مقترح على الأقل'**
+  String get selectAtLeastOneTime;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات'**
+  String get notificationsTitle;
+
+  /// No description provided for @markAllReadButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديد الكل كمقروء'**
+  String get markAllReadButton;
+
+  /// No description provided for @noNotificationsFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد إشعارات حالياً'**
+  String get noNotificationsFound;
+
+  /// No description provided for @unreadBadgeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مقروء'**
+  String get unreadBadgeLabel;
+
+  /// No description provided for @remindersCardTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تذكير الحضور والانصراف اليومي'**
+  String get remindersCardTitle;
+
+  /// No description provided for @remindersEnabledLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تفعيل التذكير المحلي لمواعيد العمل'**
+  String get remindersEnabledLabel;
+
+  /// No description provided for @remindersEnabledSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتخطى عطلات نهاية الأسبوع والإجازات الرسمية وإجازاتك المعتمدة'**
+  String get remindersEnabledSubtitle;
+
+  /// No description provided for @remindersSyncedMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم مزامنة التذكيرات مع جدول العمل'**
+  String get remindersSyncedMessage;
+
+  /// No description provided for @syncRemindersNowButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'مزامنة التذكيرات الآن'**
+  String get syncRemindersNowButton;
+
+  /// No description provided for @reminderCheckInTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تذكير تسجيل الحضور - حاضر'**
+  String get reminderCheckInTitle;
+
+  /// No description provided for @reminderCheckInBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'اقترب موعد بدء العمل. لا تنس تسجيل الحضور من داخل المكتب.'**
+  String get reminderCheckInBody;
+
+  /// No description provided for @reminderCheckOutTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تذكير تسجيل الانصراف - حاضر'**
+  String get reminderCheckOutTitle;
+
+  /// No description provided for @reminderCheckOutBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهى وقت العمل. لا تنس تسجيل الانصراف قبل المغادرة.'**
+  String get reminderCheckOutBody;
+
+  /// No description provided for @announcementsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإعلانات والتعميمات'**
+  String get announcementsTitle;
+
+  /// No description provided for @newAnnouncementButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعلان جديد'**
+  String get newAnnouncementButton;
+
+  /// No description provided for @editAnnouncementTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الإعلان'**
+  String get editAnnouncementTitle;
+
+  /// No description provided for @announcementTitleLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'العنوان'**
+  String get announcementTitleLabel;
+
+  /// No description provided for @announcementBodyLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'نص الإعلان'**
+  String get announcementBodyLabel;
+
+  /// No description provided for @pinAnnouncementLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تثبيت في الأعلى'**
+  String get pinAnnouncementLabel;
+
+  /// No description provided for @pinnedBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثبّت'**
+  String get pinnedBadge;
+
+  /// No description provided for @expiryDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الانتهاء (اختياري)'**
+  String get expiryDateLabel;
+
+  /// No description provided for @noExpiryLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدون تاريخ انتهاء'**
+  String get noExpiryLabel;
+
+  /// No description provided for @clearExpiryButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة تاريخ الانتهاء'**
+  String get clearExpiryButton;
+
+  /// No description provided for @attachImageButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إرفاق صورة (JPG/PNG حتى 5 ميجا)'**
+  String get attachImageButton;
+
+  /// No description provided for @removeImageLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الصورة الحالية'**
+  String get removeImageLabel;
+
+  /// No description provided for @expiredBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'منتهي الصلاحية'**
+  String get expiredBadge;
+
+  /// No description provided for @noAnnouncementsFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد إعلانات حالياً'**
+  String get noAnnouncementsFound;
+
+  /// No description provided for @deleteAnnouncementConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'هل تريد حذف هذا الإعلان نهائياً؟'**
+  String get deleteAnnouncementConfirm;
+
+  /// No description provided for @markAsReadButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديد كمقروء'**
+  String get markAsReadButton;
+
+  /// No description provided for @unreadAnnouncementsCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} غير مقروء'**
+  String unreadAnnouncementsCount(int count);
+
+  /// No description provided for @saveAnnouncementButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ ونشر'**
+  String get saveAnnouncementButton;
+
+  /// No description provided for @deleteAnnouncementButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف'**
+  String get deleteAnnouncementButton;
+
+  /// No description provided for @payrollTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرواتب وكشوف المرتبات'**
+  String get payrollTitle;
+
+  /// No description provided for @myPayslipsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قسائم راتبي'**
+  String get myPayslipsTitle;
+
+  /// No description provided for @payrollRunsTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسير الرواتب'**
+  String get payrollRunsTab;
+
+  /// No description provided for @payrollSalariesTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرواتب الأساسية'**
+  String get payrollSalariesTab;
+
+  /// No description provided for @payrollRulesTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'قواعد الاحتساب'**
+  String get payrollRulesTab;
+
+  /// No description provided for @generateDraftButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إنشاء / تحديث المسودة'**
+  String get generateDraftButton;
+
+  /// No description provided for @lockMonthButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'اعتماد وإغلاق الشهر نهائياً'**
+  String get lockMonthButton;
+
+  /// No description provided for @lockMonthConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد الإغلاق النهائي لا يمكن تعديل رواتب هذا الشهر حتى لو تغيرت الإعدادات أو الحضور لاحقاً. هل تريد المتابعة؟'**
+  String get lockMonthConfirm;
+
+  /// No description provided for @exportPayrollButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصدير إكسل'**
+  String get exportPayrollButton;
+
+  /// No description provided for @draftBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسودة'**
+  String get draftBadge;
+
+  /// No description provided for @lockedBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'معتمد ومغلق'**
+  String get lockedBadge;
+
+  /// No description provided for @noPayrollRunYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يتم إنشاء مسير رواتب لهذا الشهر بعد'**
+  String get noPayrollRunYet;
+
+  /// No description provided for @noPayslipsFound.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد قسائم رواتب معتمدة حتى الآن'**
+  String get noPayslipsFound;
+
+  /// No description provided for @baseSalaryLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الراتب الأساسي'**
+  String get baseSalaryLabel;
+
+  /// No description provided for @netSalaryLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'صافي الراتب'**
+  String get netSalaryLabel;
+
+  /// No description provided for @currencyLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'العملة'**
+  String get currencyLabel;
+
+  /// No description provided for @effectiveFromLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ السريان'**
+  String get effectiveFromLabel;
+
+  /// No description provided for @editSalaryTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديد راتب الموظف'**
+  String get editSalaryTitle;
+
+  /// No description provided for @adjustBonusDeductionButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل المكافأة / الخصم'**
+  String get adjustBonusDeductionButton;
+
+  /// No description provided for @manualBonusLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكافأة إضافية'**
+  String get manualBonusLabel;
+
+  /// No description provided for @manualDeductionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم إضافي'**
+  String get manualDeductionLabel;
+
+  /// No description provided for @adjustmentReasonLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'سبب التعديل (إلزامي عند إدخال قيمة)'**
+  String get adjustmentReasonLabel;
+
+  /// No description provided for @lateDeductionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم التأخير'**
+  String get lateDeductionLabel;
+
+  /// No description provided for @absenceDeductionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم الغياب'**
+  String get absenceDeductionLabel;
+
+  /// No description provided for @unpaidLeaveDeductionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم الإجازة بدون أجر'**
+  String get unpaidLeaveDeductionLabel;
+
+  /// No description provided for @overtimeAmountLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدل الوقت الإضافي'**
+  String get overtimeAmountLabel;
+
+  /// No description provided for @dailyDivisorLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'معامل القسمة اليومي (أيام/شهر)'**
+  String get dailyDivisorLabel;
+
+  /// No description provided for @standardDailyHoursLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ساعات العمل اليومية القياسية'**
+  String get standardDailyHoursLabel;
+
+  /// No description provided for @lateDeductionModeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'طريقة خصم التأخير'**
+  String get lateDeductionModeLabel;
+
+  /// No description provided for @lateDeductionValueLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيمة / معامل خصم التأخير'**
+  String get lateDeductionValueLabel;
+
+  /// No description provided for @absenceFactorLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'معامل خصم يوم الغياب'**
+  String get absenceFactorLabel;
+
+  /// No description provided for @unpaidLeaveFactorLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'معامل خصم يوم بدون أجر'**
+  String get unpaidLeaveFactorLabel;
+
+  /// No description provided for @overtimeThresholdLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'حد بدء الوقت الإضافي (دقيقة/يوم)'**
+  String get overtimeThresholdLabel;
+
+  /// No description provided for @overtimeMultiplierLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'معامل أجر الوقت الإضافي'**
+  String get overtimeMultiplierLabel;
+
+  /// No description provided for @saveRulesButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ قواعد الرواتب'**
+  String get saveRulesButton;
+
+  /// No description provided for @rulesSavedMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حفظ قواعد الرواتب'**
+  String get rulesSavedMessage;
+
+  /// No description provided for @lateModeNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدون خصم للتأخير'**
+  String get lateModeNone;
+
+  /// No description provided for @lateModeProportional.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسبي لكل دقيقة تأخير'**
+  String get lateModeProportional;
+
+  /// No description provided for @lateModeFixed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مبلغ ثابت لكل دقيقة تأخير'**
+  String get lateModeFixed;
+
+  /// No description provided for @lateModeGraceExcluded.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسبي بعد فترة السماح'**
+  String get lateModeGraceExcluded;
+
+  /// No description provided for @yearLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'السنة'**
+  String get yearLabel;
+
+  /// No description provided for @monthLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الشهر'**
+  String get monthLabel;
 }
 
 class _AppLocalizationsDelegate

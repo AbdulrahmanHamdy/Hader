@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hader_mobile/features/corrections/presentation/employee_corrections_screen.dart';
 import 'package:hader_mobile/features/employee/presentation/employee_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
@@ -108,6 +109,16 @@ class EmployeeHistoryTab extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const EmployeeCorrectionsScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.edit_calendar_outlined),
+            label: Text(l10n.correctionRequestsTitle),
           ),
           const SizedBox(height: 16),
           Row(

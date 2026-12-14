@@ -9,7 +9,10 @@ import 'package:hader_mobile/features/auth/presentation/screens/change_password_
 import 'package:hader_mobile/features/auth/presentation/screens/login_screen.dart';
 import 'package:hader_mobile/features/auth/presentation/screens/recovery_login_screen.dart';
 import 'package:hader_mobile/features/auth/presentation/screens/register_device_screen.dart';
+import 'package:hader_mobile/features/announcements/presentation/employee_announcements_screen.dart';
 import 'package:hader_mobile/features/employee/presentation/employee_shell_screen.dart';
+import 'package:hader_mobile/features/notifications/presentation/notifications_screen.dart';
+import 'package:hader_mobile/features/payroll/presentation/employee_payslips_screen.dart';
 
 class _RouterNotifier extends ChangeNotifier {
   _RouterNotifier(this._ref) {
@@ -95,8 +98,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const EmployeeShellScreen(),
       ),
       GoRoute(
+        path: '/employee/announcements',
+        builder: (_, __) => const EmployeeAnnouncementsScreen(),
+      ),
+      GoRoute(
+        path: '/employee/payslips',
+        builder: (_, __) => const EmployeePayslipsScreen(),
+      ),
+      GoRoute(
+        path: '/employee/notifications',
+        builder: (_, __) => const NotificationsScreen(),
+      ),
+      GoRoute(
         path: '/admin',
         builder: (_, __) => const AdminShellScreen(),
+      ),
+      GoRoute(
+        path: '/admin/notifications',
+        builder: (_, __) => const NotificationsScreen(),
       ),
     ],
   );

@@ -14,6 +14,17 @@ public interface IHaderDbContext
     DbSet<Holiday> Holidays { get; }
     DbSet<Attendance> Attendances { get; }
     DbSet<AuditLog> AuditLogs { get; }
+    DbSet<LeaveRequest> LeaveRequests { get; }
+    DbSet<LeaveBalance> LeaveBalances { get; }
+    DbSet<CorrectionRequest> CorrectionRequests { get; }
+    DbSet<Notification> Notifications { get; }
+    DbSet<PushToken> PushTokens { get; }
+    DbSet<Announcement> Announcements { get; }
+    DbSet<AnnouncementRead> AnnouncementReads { get; }
+    DbSet<SalaryProfile> SalaryProfiles { get; }
+    DbSet<PayrollRule> PayrollRules { get; }
+    DbSet<PayrollRun> PayrollRuns { get; }
+    DbSet<PayrollItem> PayrollItems { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

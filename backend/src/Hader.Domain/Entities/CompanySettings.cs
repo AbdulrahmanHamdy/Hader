@@ -16,6 +16,7 @@ public sealed class CompanySettings
     /// </summary>
     public string WeekendDays { get; set; } = "5,6";
     public string TimeZoneId { get; set; } = "Africa/Cairo";
+    public int CorrectionMaxDaysBack { get; set; } = 7;
     public DateTime UpdatedAtUtc { get; set; }
 
     public IReadOnlySet<DayOfWeek> GetWeekendDaySet()

@@ -89,6 +89,7 @@ class _FakeAdminRepo extends AdminRepository {
     required int lateGraceMinutes,
     required List<int> weekendDays,
     required String timeZoneId,
+    int correctionMaxDaysBack = 7,
   }) async {
     savedLat = officeLatitude;
     savedLng = officeLongitude;

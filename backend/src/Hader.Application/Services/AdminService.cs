@@ -54,7 +54,27 @@ public sealed class AdminService
 
         var holidayToday = await _db.Holidays.AsNoTracking().AnyAsync(h => h.Date == today, ct);
         var isWeekend = settings.GetWeekendDaySet().Contains(today.DayOfWeek);
-        var absentCount = (holidayToday || isWeekend) ? 0 : Math.Max(0, activeEmployees - presentCount);
+        var onApprovedLeaveToday = await _db.LeaveRequests
+            .AsNoTracking()
+            .Where(r =>
+                r.Status == RequestStatus.Approved &&
+                (r.Type == LeaveType.AnnualLeave || r.Type == LeaveType.SickLeave || r.Type == LeaveType.UnpaidLeave) &&
+                r.StartDate <= today &&
+                r.EndDate >= today &&
+                r.User.IsActive &&
+                r.User.Role == UserRole.Employee)
+            .Select(r => r.UserId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var presentOrOnLeaveCount = todayAttendances
+            .Where(a => a.CheckInUtc.HasValue)
+            .Select(a => a.UserId)
+            .Concat(onApprovedLeaveToday)
+            .Distinct()
+            .Count();
+
+        var absentCount = (holidayToday || isWeekend) ? 0 : Math.Max(0, activeEmployees - presentOrOnLeaveCount);
 
         var missingPrevious = await _db.Attendances
             .AsNoTracking()
@@ -359,6 +379,7 @@ public sealed class AdminService
         settings.LateGraceMinutes = request.LateGraceMinutes;
         settings.WeekendDays = string.Join(',', request.WeekendDays.Distinct().OrderBy(x => x));
         settings.TimeZoneId = request.TimeZoneId.Trim();
+        settings.CorrectionMaxDaysBack = request.CorrectionMaxDaysBack;
         settings.UpdatedAtUtc = _clock.UtcNow;
 
         await _db.SaveChangesAsync(ct);
@@ -520,8 +541,16 @@ public sealed class AdminService
 
         attendance.CheckInUtc = request.CheckInUtc.HasValue ? DateTime.SpecifyKind(request.CheckInUtc.Value, DateTimeKind.Utc) : null;
         attendance.CheckOutUtc = request.CheckOutUtc.HasValue ? DateTime.SpecifyKind(request.CheckOutUtc.Value, DateTimeKind.Utc) : null;
+        var approvedPermMinutes = await _db.LeaveRequests
+            .AsNoTracking()
+            .Where(r =>
+                r.UserId == attendance.UserId &&
+                r.Type == LeaveType.LateArrivalPermission &&
+                r.Status == RequestStatus.Approved &&
+                r.StartDate == attendance.WorkDate)
+            .SumAsync(r => r.PermissionMinutes ?? 0, ct);
         attendance.LateMinutes = attendance.CheckInUtc.HasValue
-            ? AttendanceTimeCalculator.CalculateLateMinutes(attendance.CheckInUtc.Value, attendance.WorkDate, settings)
+            ? AttendanceTimeCalculator.CalculateLateMinutes(attendance.CheckInUtc.Value, attendance.WorkDate, settings, approvedPermMinutes)
             : 0;
         attendance.WorkedMinutes = AttendanceTimeCalculator.CalculateWorkedMinutes(attendance.CheckInUtc, attendance.CheckOutUtc);
         attendance.IsManuallyEdited = true;
@@ -576,11 +605,12 @@ public sealed class AdminService
             .ToListAsync(ct))
             .ToHashSet();
 
-        var expectedWorkingDays = AttendanceTimeCalculator.CountExpectedWorkingDays(
+        var workingDaySet = AttendanceTimeCalculator.EnumerateWorkingDays(
             monthStart,
             effectiveEnd,
             settings.GetWeekendDaySet(),
             holidayDates);
+        var expectedWorkingDays = workingDaySet.Count;
 
         var usersQuery = _db.Users
             .AsNoTracking()
@@ -603,16 +633,43 @@ public sealed class AdminService
             .Where(a => empIds.Contains(a.UserId) && a.WorkDate >= monthStart && a.WorkDate <= monthEnd)
             .ToListAsync(ct);
 
+        var approvedLeaves = await _db.LeaveRequests
+            .AsNoTracking()
+            .Where(r =>
+                empIds.Contains(r.UserId) &&
+                r.Status == RequestStatus.Approved &&
+                (r.Type == LeaveType.AnnualLeave || r.Type == LeaveType.SickLeave || r.Type == LeaveType.UnpaidLeave) &&
+                r.StartDate <= effectiveEnd &&
+                r.EndDate >= monthStart)
+            .ToListAsync(ct);
+
         var byEmployee = attendances.GroupBy(a => a.UserId).ToDictionary(g => g.Key, g => g.ToList());
+        var leavesByEmployee = approvedLeaves.GroupBy(r => r.UserId).ToDictionary(g => g.Key, g => g.ToList());
 
         return employees.Select(emp =>
         {
             var records = byEmployee.TryGetValue(emp.Id, out var list) ? list : new List<Attendance>();
+            var empLeaves = leavesByEmployee.TryGetValue(emp.Id, out var lList) ? lList : new List<LeaveRequest>();
+
+            var coveredDates = records.Where(r => r.CheckInUtc.HasValue).Select(r => r.WorkDate).ToHashSet();
+            foreach (var leave in empLeaves)
+            {
+                var s = leave.StartDate < monthStart ? monthStart : leave.StartDate;
+                var e = leave.EndDate > effectiveEnd ? effectiveEnd : leave.EndDate;
+                for (var d = s; d <= e; d = d.AddDays(1))
+                {
+                    if (workingDaySet.Contains(d))
+                    {
+                        coveredDates.Add(d);
+                    }
+                }
+            }
+
             var presentDays = records.Count(r => r.CheckInUtc.HasValue);
             var lateMinutes = records.Sum(r => r.LateMinutes);
             var workedMinutes = records.Sum(r => r.WorkedMinutes ?? 0);
             var missingCheckOut = records.Count(r => r.CheckInUtc.HasValue && !r.CheckOutUtc.HasValue && r.WorkDate < today);
-            var absentDays = Math.Max(0, expectedWorkingDays - presentDays);
+            var absentDays = Math.Max(0, expectedWorkingDays - coveredDates.Count);
 
             return new EmployeeMonthlyReportDto(
                 emp.Id,
@@ -730,6 +787,15 @@ public sealed class AdminService
         {
             c.UsedAtUtc = now;
         }
+
+        var pushTokens = await _db.PushTokens
+            .Where(t => t.UserId == userId)
+            .ToListAsync(ct);
+
+        if (pushTokens.Count > 0)
+        {
+            _db.PushTokens.RemoveRange(pushTokens);
+        }
     }
 
     private static EmployeeDetailDto MapEmployeeDetail(User user)
@@ -764,7 +830,8 @@ public sealed class AdminService
             s.LateGraceMinutes,
             s.GetWeekendDaySet().Select(d => (int)d).OrderBy(x => x).ToList(),
             s.TimeZoneId,
-            s.UpdatedAtUtc);
+            s.UpdatedAtUtc,
+            s.CorrectionMaxDaysBack);
     }
 
     private static AttendanceDetailDto MapAttendanceDetail(Attendance a, DateOnly today)

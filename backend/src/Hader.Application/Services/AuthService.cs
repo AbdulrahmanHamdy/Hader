@@ -568,6 +568,14 @@ public sealed class AuthService
             }
         }
 
+        var deviceTokens = await _db.PushTokens
+            .Where(t => t.UserId == userId && t.DeviceId == deviceId)
+            .ToListAsync(ct);
+        if (deviceTokens.Count > 0)
+        {
+            _db.PushTokens.RemoveRange(deviceTokens);
+        }
+
         await _db.SaveChangesAsync(ct);
         await _audit.LogAsync(userId, "LOGOUT", "User", userId.ToString(), null, null, ipAddress, ct);
     }
@@ -708,6 +716,14 @@ public sealed class AuthService
         foreach (var ch in unusedChallenges)
         {
             ch.UsedAtUtc = now;
+        }
+
+        var pushTokens = await _db.PushTokens
+            .Where(t => t.UserId == userId)
+            .ToListAsync(ct);
+        if (pushTokens.Count > 0)
+        {
+            _db.PushTokens.RemoveRange(pushTokens);
         }
 
         _revocationCache.InvalidateUser(userId);

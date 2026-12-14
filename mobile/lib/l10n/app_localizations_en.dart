@@ -615,4 +615,391 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditEntityLabel => 'Entity';
+
+  @override
+  String get errOverlappingLeave =>
+      'This request overlaps an existing pending or approved request.';
+
+  @override
+  String get errInsufficientBalance =>
+      'Insufficient leave balance for this request.';
+
+  @override
+  String get errInvalidFileType =>
+      'Unsupported file type. Only PDF, JPG, or PNG are allowed.';
+
+  @override
+  String get errFileTooLarge => 'File size exceeds the 5 MB limit.';
+
+  @override
+  String get errConcurrencyConflict =>
+      'This record was modified elsewhere. Refresh and try again.';
+
+  @override
+  String get navLeaves => 'Leaves';
+
+  @override
+  String get leaveManagementTitle => 'Leave & Permission Requests';
+
+  @override
+  String get leaveBalancesTab => 'Balances';
+
+  @override
+  String get leaveRequestsTab => 'Requests';
+
+  @override
+  String get annualLeaveBalance => 'Annual Leave';
+
+  @override
+  String get sickLeaveBalance => 'Sick Leave';
+
+  @override
+  String remainingOfTotal(String remaining, String total) {
+    return '$remaining / $total days left';
+  }
+
+  @override
+  String get newLeaveRequestButton => 'New Request';
+
+  @override
+  String get leaveTypeLabel => 'Request Type';
+
+  @override
+  String get leaveTypeAnnual => 'Annual Leave';
+
+  @override
+  String get leaveTypeSick => 'Sick Leave';
+
+  @override
+  String get leaveTypeUnpaid => 'Unpaid Leave';
+
+  @override
+  String get leaveTypeLatePerm => 'Late Arrival Permission';
+
+  @override
+  String get leaveTypeEarlyPerm => 'Early Exit Permission';
+
+  @override
+  String get statusPending => 'Pending';
+
+  @override
+  String get statusApproved => 'Approved';
+
+  @override
+  String get statusRejected => 'Rejected';
+
+  @override
+  String get statusCancelled => 'Cancelled';
+
+  @override
+  String get startDateLabel => 'From Date';
+
+  @override
+  String get endDateLabel => 'To Date';
+
+  @override
+  String get permissionDateLabel => 'Date';
+
+  @override
+  String get permissionMinutesLabel => 'Duration (minutes)';
+
+  @override
+  String get reasonLabel => 'Reason';
+
+  @override
+  String get attachFileButton => 'Attach File (PDF/JPG/PNG, max 5 MB)';
+
+  @override
+  String get viewAttachmentButton => 'View Attachment';
+
+  @override
+  String get cancelRequestButton => 'Cancel Request';
+
+  @override
+  String get approveButton => 'Approve';
+
+  @override
+  String get rejectButton => 'Reject';
+
+  @override
+  String get rejectionReasonLabel => 'Rejection Reason (mandatory)';
+
+  @override
+  String get cancelApprovedLeaveButton => 'Cancel Approved & Restore Balance';
+
+  @override
+  String get setBalanceTitle => 'Set Leave Balance';
+
+  @override
+  String get annualTotalDaysLabel => 'Total Annual Days';
+
+  @override
+  String get sickTotalDaysLabel => 'Total Sick Days';
+
+  @override
+  String get noLeaveRequestsFound => 'No leave or permission requests found';
+
+  @override
+  String deductedDaysSummary(String days) {
+    return 'Deducted days: $days';
+  }
+
+  @override
+  String get errCorrectionWindow =>
+      'This date is outside the allowed correction window.';
+
+  @override
+  String get errPendingCorrectionExists =>
+      'A pending correction request already exists for this date.';
+
+  @override
+  String get correctionRequestsTitle => 'Attendance Corrections';
+
+  @override
+  String get newCorrectionButton => 'Request Correction';
+
+  @override
+  String get originalTimesLabel => 'Original';
+
+  @override
+  String get proposedTimesLabel => 'Proposed';
+
+  @override
+  String get noCorrectionsFound => 'No attendance correction requests found';
+
+  @override
+  String get correctionWindowDaysLabel => 'Correction Request Window (days)';
+
+  @override
+  String get selectAtLeastOneTime =>
+      'Select at least a proposed check-in or check-out time';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get markAllReadButton => 'Mark all read';
+
+  @override
+  String get noNotificationsFound => 'No notifications yet';
+
+  @override
+  String get unreadBadgeLabel => 'Unread';
+
+  @override
+  String get remindersCardTitle => 'Daily Check-in/Check-out Reminders';
+
+  @override
+  String get remindersEnabledLabel => 'Enable local shift reminders';
+
+  @override
+  String get remindersEnabledSubtitle =>
+      'Skips weekends, holidays, and approved leave';
+
+  @override
+  String get remindersSyncedMessage => 'Reminders synced with your schedule';
+
+  @override
+  String get syncRemindersNowButton => 'Sync Reminders Now';
+
+  @override
+  String get reminderCheckInTitle => 'Hader Check-In Reminder';
+
+  @override
+  String get reminderCheckInBody =>
+      'Work shift is starting soon. Don\'t forget to check in at the office.';
+
+  @override
+  String get reminderCheckOutTitle => 'Hader Check-Out Reminder';
+
+  @override
+  String get reminderCheckOutBody =>
+      'Work shift is ending. Don\'t forget to check out before leaving.';
+
+  @override
+  String get announcementsTitle => 'Announcements';
+
+  @override
+  String get newAnnouncementButton => 'New Announcement';
+
+  @override
+  String get editAnnouncementTitle => 'Edit Announcement';
+
+  @override
+  String get announcementTitleLabel => 'Title';
+
+  @override
+  String get announcementBodyLabel => 'Message';
+
+  @override
+  String get pinAnnouncementLabel => 'Pin to top';
+
+  @override
+  String get pinnedBadge => 'Pinned';
+
+  @override
+  String get expiryDateLabel => 'Expiry Date (optional)';
+
+  @override
+  String get noExpiryLabel => 'No expiry';
+
+  @override
+  String get clearExpiryButton => 'Clear expiry';
+
+  @override
+  String get attachImageButton => 'Attach Image (JPG/PNG, max 5 MB)';
+
+  @override
+  String get removeImageLabel => 'Remove current image';
+
+  @override
+  String get expiredBadge => 'Expired';
+
+  @override
+  String get noAnnouncementsFound => 'No announcements available';
+
+  @override
+  String get deleteAnnouncementConfirm =>
+      'Delete this announcement permanently?';
+
+  @override
+  String get markAsReadButton => 'Mark as read';
+
+  @override
+  String unreadAnnouncementsCount(int count) {
+    return '$count unread';
+  }
+
+  @override
+  String get saveAnnouncementButton => 'Publish';
+
+  @override
+  String get deleteAnnouncementButton => 'Delete';
+
+  @override
+  String get payrollTitle => 'Payroll & Salaries';
+
+  @override
+  String get myPayslipsTitle => 'My Payslips';
+
+  @override
+  String get payrollRunsTab => 'Monthly Runs';
+
+  @override
+  String get payrollSalariesTab => 'Salaries';
+
+  @override
+  String get payrollRulesTab => 'Rules';
+
+  @override
+  String get generateDraftButton => 'Generate / Refresh Draft';
+
+  @override
+  String get lockMonthButton => 'Lock Month Permanently';
+
+  @override
+  String get lockMonthConfirm =>
+      'Once locked, this month\'s payslips cannot be modified even if settings or attendance change later. Continue?';
+
+  @override
+  String get exportPayrollButton => 'Export Excel';
+
+  @override
+  String get draftBadge => 'Draft';
+
+  @override
+  String get lockedBadge => 'Locked';
+
+  @override
+  String get noPayrollRunYet => 'No payroll generated for this month yet';
+
+  @override
+  String get noPayslipsFound => 'No finalized payslips available yet';
+
+  @override
+  String get baseSalaryLabel => 'Base Salary';
+
+  @override
+  String get netSalaryLabel => 'Net Salary';
+
+  @override
+  String get currencyLabel => 'Currency';
+
+  @override
+  String get effectiveFromLabel => 'Effective From';
+
+  @override
+  String get editSalaryTitle => 'Set Employee Salary';
+
+  @override
+  String get adjustBonusDeductionButton => 'Adjust Bonus / Deduction';
+
+  @override
+  String get manualBonusLabel => 'Manual Bonus';
+
+  @override
+  String get manualDeductionLabel => 'Manual Deduction';
+
+  @override
+  String get adjustmentReasonLabel => 'Adjustment Reason (required if > 0)';
+
+  @override
+  String get lateDeductionLabel => 'Late Deduction';
+
+  @override
+  String get absenceDeductionLabel => 'Absence Deduction';
+
+  @override
+  String get unpaidLeaveDeductionLabel => 'Unpaid Leave Deduction';
+
+  @override
+  String get overtimeAmountLabel => 'Overtime Amount';
+
+  @override
+  String get dailyDivisorLabel => 'Daily Divisor (days/month)';
+
+  @override
+  String get standardDailyHoursLabel => 'Standard Daily Hours';
+
+  @override
+  String get lateDeductionModeLabel => 'Late Deduction Mode';
+
+  @override
+  String get lateDeductionValueLabel => 'Late Deduction Rate / Factor';
+
+  @override
+  String get absenceFactorLabel => 'Absence Day Multiplier';
+
+  @override
+  String get unpaidLeaveFactorLabel => 'Unpaid Leave Multiplier';
+
+  @override
+  String get overtimeThresholdLabel => 'Overtime Threshold (mins/day)';
+
+  @override
+  String get overtimeMultiplierLabel => 'Overtime Rate Multiplier';
+
+  @override
+  String get saveRulesButton => 'Save Payroll Rules';
+
+  @override
+  String get rulesSavedMessage => 'Payroll rules saved';
+
+  @override
+  String get lateModeNone => 'No late deduction';
+
+  @override
+  String get lateModeProportional => 'Proportional per minute';
+
+  @override
+  String get lateModeFixed => 'Fixed amount per minute';
+
+  @override
+  String get lateModeGraceExcluded => 'Proportional after grace minutes';
+
+  @override
+  String get yearLabel => 'Year';
+
+  @override
+  String get monthLabel => 'Month';
 }

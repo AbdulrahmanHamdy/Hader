@@ -159,6 +159,7 @@ class CompanySettingsModel {
   final List<int> weekendDays;
   final String timeZoneId;
   final DateTime updatedAtUtc;
+  final int correctionMaxDaysBack;
 
   const CompanySettingsModel({
     required this.companyName,
@@ -172,6 +173,7 @@ class CompanySettingsModel {
     required this.weekendDays,
     required this.timeZoneId,
     required this.updatedAtUtc,
+    this.correctionMaxDaysBack = 7,
   });
 
   factory CompanySettingsModel.fromJson(Map<String, dynamic> json) {
@@ -188,6 +190,8 @@ class CompanySettingsModel {
           (json['weekendDays'] as List<dynamic>).map((e) => e as int).toList(),
       timeZoneId: json['timeZoneId'] as String,
       updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String),
+      correctionMaxDaysBack:
+          (json['correctionMaxDaysBack'] as num?)?.toInt() ?? 7,
     );
   }
 }

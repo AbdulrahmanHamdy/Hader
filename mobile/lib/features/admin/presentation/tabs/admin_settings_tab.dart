@@ -25,6 +25,7 @@ class _AdminSettingsTabState extends ConsumerState<AdminSettingsTab> {
   final _radiusCtrl = TextEditingController();
   final _accuracyCtrl = TextEditingController();
   final _graceCtrl = TextEditingController();
+  final _correctionWindowCtrl = TextEditingController();
 
   double _lat = 30.044420;
   double _lng = 31.235712;
@@ -52,6 +53,7 @@ class _AdminSettingsTabState extends ConsumerState<AdminSettingsTab> {
     _radiusCtrl.dispose();
     _accuracyCtrl.dispose();
     _graceCtrl.dispose();
+    _correctionWindowCtrl.dispose();
     super.dispose();
   }
 
@@ -67,6 +69,7 @@ class _AdminSettingsTabState extends ConsumerState<AdminSettingsTab> {
     _radiusCtrl.text = '$_radius';
     _accuracyCtrl.text = '${s.maxAccuracyMeters}';
     _graceCtrl.text = '${s.lateGraceMinutes}';
+    _correctionWindowCtrl.text = '${s.correctionMaxDaysBack}';
     _workStart = _parseTime(s.workStartTime);
     _workEnd = _parseTime(s.workEndTime);
     _weekendDays = s.weekendDays.toSet();
@@ -395,6 +398,20 @@ class _AdminSettingsTabState extends ConsumerState<AdminSettingsTab> {
                         },
                       ),
                       const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _correctionWindowCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: l10n.correctionWindowDaysLabel,
+                        ),
+                        validator: (v) {
+                          final d = int.tryParse(v ?? '');
+                          return (d == null || d < 1 || d > 90)
+                              ? l10n.validationRequired
+                              : null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                         value: _commonTimeZones.contains(_timeZoneId)
                             ? _timeZoneId
@@ -456,6 +473,9 @@ class _AdminSettingsTabState extends ConsumerState<AdminSettingsTab> {
                                       int.parse(_graceCtrl.text),
                                   weekendDays: _weekendDays.toList()..sort(),
                                   timeZoneId: _timeZoneId,
+                                  correctionMaxDaysBack:
+                                      int.tryParse(_correctionWindowCtrl.text) ??
+                                          7,
                                   l10n: l10n,
                                 );
                               },

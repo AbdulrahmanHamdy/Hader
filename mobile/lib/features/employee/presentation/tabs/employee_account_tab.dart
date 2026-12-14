@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hader_mobile/features/auth/presentation/auth_controller.dart';
 import 'package:hader_mobile/features/auth/presentation/screens/change_password_screen.dart';
 import 'package:hader_mobile/features/employee/presentation/employee_controller.dart';
+import 'package:hader_mobile/features/notifications/presentation/notification_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
 
 class EmployeeAccountTab extends ConsumerStatefulWidget {
@@ -32,6 +34,8 @@ class _EmployeeAccountTabState extends ConsumerState<EmployeeAccountTab> {
     final user = ref.watch(authControllerProvider).user;
     final state = ref.watch(employeeControllerProvider);
     final notifier = ref.read(employeeControllerProvider.notifier);
+    final notifState = ref.watch(notificationControllerProvider);
+    final notifNotifier = ref.read(notificationControllerProvider.notifier);
     final office = state.status?.office;
     final theme = Theme.of(context);
 
@@ -73,6 +77,53 @@ class _EmployeeAccountTabState extends ConsumerState<EmployeeAccountTab> {
                       '${office.workStartTime} - ${office.workEndTime} (${office.timeZoneId})',
                     ),
                   ),
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(l10n.myPayslipsTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/employee/payslips'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.remindersCardTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.remindersEnabledLabel),
+                  subtitle: Text(l10n.remindersEnabledSubtitle),
+                  value: notifState.remindersEnabled,
+                  onChanged: (v) => notifNotifier.setRemindersEnabled(v, l10n),
+                ),
+                if (notifState.feedbackMessage != null) ...[
+                  Text(
+                    notifState.feedbackMessage!,
+                    style: TextStyle(color: theme.colorScheme.primary),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                OutlinedButton.icon(
+                  onPressed: notifState.remindersEnabled
+                      ? () =>
+                          notifNotifier.syncReminders(l10n, showFeedback: true)
+                      : null,
+                  icon: const Icon(Icons.sync),
+                  label: Text(l10n.syncRemindersNowButton),
+                ),
               ],
             ),
           ),

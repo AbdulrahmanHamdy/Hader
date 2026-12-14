@@ -29,6 +29,7 @@ public sealed class MutableDateTimeProvider : IDateTimeProvider
 public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection;
+    private readonly string _privateStorageDir = Path.Combine(Path.GetTempPath(), $"hader-test-files-{Guid.NewGuid():N}");
 
     public MutableDateTimeProvider Clock { get; } = new();
 
@@ -59,7 +60,8 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
                 ["Jwt:OnboardingTokenMinutes"] = "5",
                 ["SeedAdmin:FullName"] = "Test Admin",
                 ["SeedAdmin:Email"] = "admin@hader.test",
-                ["SeedAdmin:TemporaryPassword"] = "AdminTemp#123"
+                ["SeedAdmin:TemporaryPassword"] = "AdminTemp#123",
+                ["PrivateStorage:RootPath"] = _privateStorageDir
             });
         });
 
@@ -87,6 +89,10 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         if (disposing)
         {
             _connection.Dispose();
+            if (Directory.Exists(_privateStorageDir))
+            {
+                Directory.Delete(_privateStorageDir, recursive: true);
+            }
         }
     }
 }

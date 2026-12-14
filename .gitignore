@@ -9,6 +9,7 @@ appsettings.Production.json
 appsettings.Staging.json
 *.publishsettings
 publish/
+App_Data/
 
 # Flutter / Dart
 .dart_tool/
@@ -28,5 +29,8 @@ mobile/android/key.properties
 .env
 *.pfx
 *.key
+*firebase-adminsdk*.json
+mobile/android/app/google-services.json
+mobile/ios/Runner/GoogleService-Info.plist
 .DS_Store
 Thumbs.db

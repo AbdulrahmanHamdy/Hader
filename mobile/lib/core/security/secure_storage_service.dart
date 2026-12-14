@@ -20,6 +20,7 @@ class SecureStorageService {
   static const _kBoundEmail = 'hader_bound_email';
   static const _kLocale = 'hader_locale';
   static const _kThemeMode = 'hader_theme_mode';
+  static const _kRemindersEnabled = 'hader_reminders_enabled';
 
   final FlutterSecureStorage _storage;
 
@@ -81,4 +82,12 @@ class SecureStorageService {
 
   Future<void> saveThemeMode(String mode) => _storage.write(key: _kThemeMode, value: mode);
   Future<String?> readThemeMode() => _storage.read(key: _kThemeMode);
+
+  Future<void> saveRemindersEnabled(bool enabled) =>
+      _storage.write(key: _kRemindersEnabled, value: enabled ? 'true' : 'false');
+
+  Future<bool> readRemindersEnabled() async {
+    final v = await _storage.read(key: _kRemindersEnabled);
+    return v != 'false';
+  }
 }

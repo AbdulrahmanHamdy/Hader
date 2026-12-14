@@ -34,5 +34,12 @@ public static class ErrorCodes
     public const string Forbidden = "FORBIDDEN";
     public const string Unauthorized = "UNAUTHORIZED";
     public const string RateLimitExceeded = "RATE_LIMIT_EXCEEDED";
+    public const string OverlappingLeaveRequest = "OVERLAPPING_LEAVE_REQUEST";
+    public const string InsufficientLeaveBalance = "INSUFFICIENT_LEAVE_BALANCE";
+    public const string InvalidFileType = "INVALID_FILE_TYPE";
+    public const string FileTooLarge = "FILE_TOO_LARGE";
+    public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
+    public const string CorrectionWindowExpired = "CORRECTION_WINDOW_EXPIRED";
+    public const string PendingCorrectionExists = "PENDING_CORRECTION_EXISTS";
     public const string InternalError = "INTERNAL_ERROR";
 }

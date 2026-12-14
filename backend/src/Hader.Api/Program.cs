@@ -10,6 +10,7 @@ using Hader.Application.Common;
 using Hader.Application.Interfaces;
 using Hader.Domain.Common;
 using Hader.Infrastructure;
+using Hader.Infrastructure.Notifications;
 using Hader.Infrastructure.Persistence;
 using Hader.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -29,6 +30,8 @@ builder.Services.AddOptions<JwtOptions>()
     .ValidateOnStart();
 
 builder.Services.Configure<SeedAdminOptions>(builder.Configuration.GetSection(SeedAdminOptions.SectionName));
+builder.Services.Configure<FirebaseOptions>(builder.Configuration.GetSection(FirebaseOptions.SectionName));
+builder.Services.AddHttpClient<IPushNotificationSender, FcmPushNotificationSender>();
 
 builder.Services.AddApplication();
 

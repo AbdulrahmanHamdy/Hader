@@ -612,4 +612,389 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get auditEntityLabel => 'الكيان';
+
+  @override
+  String get errOverlappingLeave =>
+      'يتعارض هذا الطلب مع إجازة أو إذن آخر قائم.';
+
+  @override
+  String get errInsufficientBalance => 'رصيد الإجازات غير كافٍ لهذا الطلب.';
+
+  @override
+  String get errInvalidFileType =>
+      'نوع الملف غير مدعوم. المسموح PDF أو JPG أو PNG فقط.';
+
+  @override
+  String get errFileTooLarge => 'حجم الملف يتجاوز الحد الأقصى (5 ميجابايت).';
+
+  @override
+  String get errConcurrencyConflict =>
+      'تم تعديل الطلب من جلسة أخرى. يرجى التحديث والمحاولة.';
+
+  @override
+  String get navLeaves => 'الإجازات';
+
+  @override
+  String get leaveManagementTitle => 'طلبات الإجازات والأذونات';
+
+  @override
+  String get leaveBalancesTab => 'الأرصدة';
+
+  @override
+  String get leaveRequestsTab => 'الطلبات';
+
+  @override
+  String get annualLeaveBalance => 'الإجازة السنوية';
+
+  @override
+  String get sickLeaveBalance => 'الإجازة المرضية';
+
+  @override
+  String remainingOfTotal(String remaining, String total) {
+    return 'متبقي $remaining من $total يوم';
+  }
+
+  @override
+  String get newLeaveRequestButton => 'طلب إجازة / إذن';
+
+  @override
+  String get leaveTypeLabel => 'نوع الطلب';
+
+  @override
+  String get leaveTypeAnnual => 'إجازة سنوية';
+
+  @override
+  String get leaveTypeSick => 'إجازة مرضية';
+
+  @override
+  String get leaveTypeUnpaid => 'إجازة بدون راتب';
+
+  @override
+  String get leaveTypeLatePerm => 'إذن تأخير';
+
+  @override
+  String get leaveTypeEarlyPerm => 'إذن انصراف مبكر';
+
+  @override
+  String get statusPending => 'قيد المراجعة';
+
+  @override
+  String get statusApproved => 'مقبول';
+
+  @override
+  String get statusRejected => 'مرفوض';
+
+  @override
+  String get statusCancelled => 'ملغي';
+
+  @override
+  String get startDateLabel => 'من تاريخ';
+
+  @override
+  String get endDateLabel => 'إلى تاريخ';
+
+  @override
+  String get permissionDateLabel => 'التاريخ';
+
+  @override
+  String get permissionMinutesLabel => 'المدة (بالدقائق)';
+
+  @override
+  String get reasonLabel => 'السبب';
+
+  @override
+  String get attachFileButton => 'إرفاق ملف (PDF/JPG/PNG حتى 5 ميجا)';
+
+  @override
+  String get viewAttachmentButton => 'عرض المرفق';
+
+  @override
+  String get cancelRequestButton => 'إلغاء الطلب';
+
+  @override
+  String get approveButton => 'موافقة';
+
+  @override
+  String get rejectButton => 'رفض';
+
+  @override
+  String get rejectionReasonLabel => 'سبب الرفض (إلزامي)';
+
+  @override
+  String get cancelApprovedLeaveButton => 'إلغاء الإجازة واستعادة الرصيد';
+
+  @override
+  String get setBalanceTitle => 'تعيين رصيد الإجازات';
+
+  @override
+  String get annualTotalDaysLabel => 'إجمالي أيام السنوية';
+
+  @override
+  String get sickTotalDaysLabel => 'إجمالي أيام المرضية';
+
+  @override
+  String get noLeaveRequestsFound => 'لا توجد طلبات إجازة أو أذونات';
+
+  @override
+  String deductedDaysSummary(String days) {
+    return 'أيام مخصومة: $days';
+  }
+
+  @override
+  String get errCorrectionWindow =>
+      'تاريخ التعديل خارج الفترة المسموح بها (آخر 7 أيام).';
+
+  @override
+  String get errPendingCorrectionExists =>
+      'يوجد طلب تصحيح قيد المراجعة لهذا اليوم بالفعل.';
+
+  @override
+  String get correctionRequestsTitle => 'طلبات تصحيح الحضور';
+
+  @override
+  String get newCorrectionButton => 'طلب تصحيح حضور';
+
+  @override
+  String get originalTimesLabel => 'المسجل حالياً';
+
+  @override
+  String get proposedTimesLabel => 'المقترح';
+
+  @override
+  String get noCorrectionsFound => 'لا توجد طلبات تصحيح حضور';
+
+  @override
+  String get correctionWindowDaysLabel => 'مدة السماح لطلب التصحيح (أيام)';
+
+  @override
+  String get selectAtLeastOneTime =>
+      'يرجى تحديد وقت حضور أو انصراف مقترح على الأقل';
+
+  @override
+  String get notificationsTitle => 'الإشعارات';
+
+  @override
+  String get markAllReadButton => 'تحديد الكل كمقروء';
+
+  @override
+  String get noNotificationsFound => 'لا توجد إشعارات حالياً';
+
+  @override
+  String get unreadBadgeLabel => 'غير مقروء';
+
+  @override
+  String get remindersCardTitle => 'تذكير الحضور والانصراف اليومي';
+
+  @override
+  String get remindersEnabledLabel => 'تفعيل التذكير المحلي لمواعيد العمل';
+
+  @override
+  String get remindersEnabledSubtitle =>
+      'يتخطى عطلات نهاية الأسبوع والإجازات الرسمية وإجازاتك المعتمدة';
+
+  @override
+  String get remindersSyncedMessage => 'تم مزامنة التذكيرات مع جدول العمل';
+
+  @override
+  String get syncRemindersNowButton => 'مزامنة التذكيرات الآن';
+
+  @override
+  String get reminderCheckInTitle => 'تذكير تسجيل الحضور - حاضر';
+
+  @override
+  String get reminderCheckInBody =>
+      'اقترب موعد بدء العمل. لا تنس تسجيل الحضور من داخل المكتب.';
+
+  @override
+  String get reminderCheckOutTitle => 'تذكير تسجيل الانصراف - حاضر';
+
+  @override
+  String get reminderCheckOutBody =>
+      'انتهى وقت العمل. لا تنس تسجيل الانصراف قبل المغادرة.';
+
+  @override
+  String get announcementsTitle => 'الإعلانات والتعميمات';
+
+  @override
+  String get newAnnouncementButton => 'إعلان جديد';
+
+  @override
+  String get editAnnouncementTitle => 'تعديل الإعلان';
+
+  @override
+  String get announcementTitleLabel => 'العنوان';
+
+  @override
+  String get announcementBodyLabel => 'نص الإعلان';
+
+  @override
+  String get pinAnnouncementLabel => 'تثبيت في الأعلى';
+
+  @override
+  String get pinnedBadge => 'مثبّت';
+
+  @override
+  String get expiryDateLabel => 'تاريخ الانتهاء (اختياري)';
+
+  @override
+  String get noExpiryLabel => 'بدون تاريخ انتهاء';
+
+  @override
+  String get clearExpiryButton => 'إزالة تاريخ الانتهاء';
+
+  @override
+  String get attachImageButton => 'إرفاق صورة (JPG/PNG حتى 5 ميجا)';
+
+  @override
+  String get removeImageLabel => 'حذف الصورة الحالية';
+
+  @override
+  String get expiredBadge => 'منتهي الصلاحية';
+
+  @override
+  String get noAnnouncementsFound => 'لا توجد إعلانات حالياً';
+
+  @override
+  String get deleteAnnouncementConfirm => 'هل تريد حذف هذا الإعلان نهائياً؟';
+
+  @override
+  String get markAsReadButton => 'تحديد كمقروء';
+
+  @override
+  String unreadAnnouncementsCount(int count) {
+    return '$count غير مقروء';
+  }
+
+  @override
+  String get saveAnnouncementButton => 'حفظ ونشر';
+
+  @override
+  String get deleteAnnouncementButton => 'حذف';
+
+  @override
+  String get payrollTitle => 'الرواتب وكشوف المرتبات';
+
+  @override
+  String get myPayslipsTitle => 'قسائم راتبي';
+
+  @override
+  String get payrollRunsTab => 'مسير الرواتب';
+
+  @override
+  String get payrollSalariesTab => 'الرواتب الأساسية';
+
+  @override
+  String get payrollRulesTab => 'قواعد الاحتساب';
+
+  @override
+  String get generateDraftButton => 'إنشاء / تحديث المسودة';
+
+  @override
+  String get lockMonthButton => 'اعتماد وإغلاق الشهر نهائياً';
+
+  @override
+  String get lockMonthConfirm =>
+      'بعد الإغلاق النهائي لا يمكن تعديل رواتب هذا الشهر حتى لو تغيرت الإعدادات أو الحضور لاحقاً. هل تريد المتابعة؟';
+
+  @override
+  String get exportPayrollButton => 'تصدير إكسل';
+
+  @override
+  String get draftBadge => 'مسودة';
+
+  @override
+  String get lockedBadge => 'معتمد ومغلق';
+
+  @override
+  String get noPayrollRunYet => 'لم يتم إنشاء مسير رواتب لهذا الشهر بعد';
+
+  @override
+  String get noPayslipsFound => 'لا توجد قسائم رواتب معتمدة حتى الآن';
+
+  @override
+  String get baseSalaryLabel => 'الراتب الأساسي';
+
+  @override
+  String get netSalaryLabel => 'صافي الراتب';
+
+  @override
+  String get currencyLabel => 'العملة';
+
+  @override
+  String get effectiveFromLabel => 'تاريخ السريان';
+
+  @override
+  String get editSalaryTitle => 'تحديد راتب الموظف';
+
+  @override
+  String get adjustBonusDeductionButton => 'تعديل المكافأة / الخصم';
+
+  @override
+  String get manualBonusLabel => 'مكافأة إضافية';
+
+  @override
+  String get manualDeductionLabel => 'خصم إضافي';
+
+  @override
+  String get adjustmentReasonLabel => 'سبب التعديل (إلزامي عند إدخال قيمة)';
+
+  @override
+  String get lateDeductionLabel => 'خصم التأخير';
+
+  @override
+  String get absenceDeductionLabel => 'خصم الغياب';
+
+  @override
+  String get unpaidLeaveDeductionLabel => 'خصم الإجازة بدون أجر';
+
+  @override
+  String get overtimeAmountLabel => 'بدل الوقت الإضافي';
+
+  @override
+  String get dailyDivisorLabel => 'معامل القسمة اليومي (أيام/شهر)';
+
+  @override
+  String get standardDailyHoursLabel => 'ساعات العمل اليومية القياسية';
+
+  @override
+  String get lateDeductionModeLabel => 'طريقة خصم التأخير';
+
+  @override
+  String get lateDeductionValueLabel => 'قيمة / معامل خصم التأخير';
+
+  @override
+  String get absenceFactorLabel => 'معامل خصم يوم الغياب';
+
+  @override
+  String get unpaidLeaveFactorLabel => 'معامل خصم يوم بدون أجر';
+
+  @override
+  String get overtimeThresholdLabel => 'حد بدء الوقت الإضافي (دقيقة/يوم)';
+
+  @override
+  String get overtimeMultiplierLabel => 'معامل أجر الوقت الإضافي';
+
+  @override
+  String get saveRulesButton => 'حفظ قواعد الرواتب';
+
+  @override
+  String get rulesSavedMessage => 'تم حفظ قواعد الرواتب';
+
+  @override
+  String get lateModeNone => 'بدون خصم للتأخير';
+
+  @override
+  String get lateModeProportional => 'نسبي لكل دقيقة تأخير';
+
+  @override
+  String get lateModeFixed => 'مبلغ ثابت لكل دقيقة تأخير';
+
+  @override
+  String get lateModeGraceExcluded => 'نسبي بعد فترة السماح';
+
+  @override
+  String get yearLabel => 'السنة';
+
+  @override
+  String get monthLabel => 'الشهر';
 }

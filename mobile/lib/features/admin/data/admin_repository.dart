@@ -180,6 +180,7 @@ class AdminRepository {
     required int lateGraceMinutes,
     required List<int> weekendDays,
     required String timeZoneId,
+    int correctionMaxDaysBack = 7,
   }) async {
     try {
       final resp = await _dio.put<Map<String, dynamic>>(
@@ -195,6 +196,7 @@ class AdminRepository {
           'lateGraceMinutes': lateGraceMinutes,
           'weekendDays': weekendDays,
           'timeZoneId': timeZoneId.trim(),
+          'correctionMaxDaysBack': correctionMaxDaysBack,
         },
       );
       return CompanySettingsModel.fromJson(resp.data!);

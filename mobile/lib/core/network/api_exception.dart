@@ -63,6 +63,13 @@ class ApiException implements Exception {
       'OUTSIDE_GEOFENCE' => l10n.errOutsideGeofence,
       'MOCK_LOCATION_DETECTED' => l10n.errMockLocation,
       'GPS_ACCURACY_TOO_LOW' => l10n.errGpsAccuracy,
+      'OVERLAPPING_LEAVE_REQUEST' => l10n.errOverlappingLeave,
+      'INSUFFICIENT_LEAVE_BALANCE' => l10n.errInsufficientBalance,
+      'INVALID_FILE_TYPE' => l10n.errInvalidFileType,
+      'FILE_TOO_LARGE' => l10n.errFileTooLarge,
+      'CONCURRENCY_CONFLICT' => l10n.errConcurrencyConflict,
+      'CORRECTION_WINDOW_EXPIRED' => l10n.errCorrectionWindow,
+      'PENDING_CORRECTION_EXISTS' => l10n.errPendingCorrectionExists,
       'VALIDATION_ERROR' => message,
       _ => message.isNotEmpty ? message : l10n.errUnknown,
     };

@@ -73,6 +73,18 @@ jobs:
             exit 1
           fi
 
+      - name: Decode Firebase Google Services (if configured in Secrets)
+        working-directory: mobile/android/app
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_B64" ]; then
+            echo "$GOOGLE_SERVICES_B64" | base64 --decode > google-services.json
+            echo "Decoded google-services.json for FCM push builds."
+          else
+            echo "GOOGLE_SERVICES_JSON_BASE64 not set; building without google-services.json."
+          fi
+
       - name: Decode Release Keystore (if configured in Secrets)
         working-directory: mobile/android
         env:

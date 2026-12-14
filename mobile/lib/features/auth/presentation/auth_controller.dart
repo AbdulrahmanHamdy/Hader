@@ -7,6 +7,7 @@ import 'package:hader_mobile/core/security/secure_storage_service.dart';
 import 'package:hader_mobile/core/settings/app_preferences_provider.dart';
 import 'package:hader_mobile/features/auth/data/auth_models.dart';
 import 'package:hader_mobile/features/auth/data/auth_repository.dart';
+import 'package:hader_mobile/features/notifications/presentation/notification_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
 
 enum AuthStatus {
@@ -342,6 +343,7 @@ class AuthController extends StateNotifier<AuthState> {
     final refresh = await _storage.readRefreshToken();
     await _repo.logout(refresh);
     await _storage.clearSession();
+    await _ref.read(notificationControllerProvider.notifier).onSignedOut();
     state = state.copyWith(
       status: AuthStatus.unauthenticated,
       clearUser: true,
@@ -352,6 +354,7 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> switchAccount() async {
     await _storage.clearSession();
     await _storage.clearBoundEmail();
+    await _ref.read(notificationControllerProvider.notifier).onSignedOut();
     state = state.copyWith(
       status: AuthStatus.unauthenticated,
       clearUser: true,
@@ -362,6 +365,7 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> handleSessionExpired() async {
     await _storage.clearSession();
+    await _ref.read(notificationControllerProvider.notifier).onSignedOut();
     if (state.status == AuthStatus.authenticated) {
       state = state.copyWith(
         status: AuthStatus.unauthenticated,

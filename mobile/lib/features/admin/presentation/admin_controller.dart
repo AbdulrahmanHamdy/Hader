@@ -236,6 +236,7 @@ class AdminController extends StateNotifier<AdminState> {
     required int lateGraceMinutes,
     required List<int> weekendDays,
     required String timeZoneId,
+    int correctionMaxDaysBack = 7,
     required AppLocalizations l10n,
   }) async {
     state = state.copyWith(isActionBusy: true, clearError: true, clearFeedback: true);
@@ -251,6 +252,7 @@ class AdminController extends StateNotifier<AdminState> {
         lateGraceMinutes: lateGraceMinutes,
         weekendDays: weekendDays,
         timeZoneId: timeZoneId,
+        correctionMaxDaysBack: correctionMaxDaysBack,
       );
       state = state.copyWith(
         settings: updated,

@@ -120,6 +120,7 @@ public sealed class UpdateCompanySettingsRequestValidator : AbstractValidator<Up
         RuleFor(x => x.AllowedRadiusMeters).InclusiveBetween(10, 5000);
         RuleFor(x => x.MaxAccuracyMeters).InclusiveBetween(5, 500);
         RuleFor(x => x.LateGraceMinutes).InclusiveBetween(0, 180);
+        RuleFor(x => x.CorrectionMaxDaysBack).InclusiveBetween(1, 90);
         RuleFor(x => x.WorkEndTime).GreaterThan(x => x.WorkStartTime)
             .WithMessage("Work end time must be after work start time (overnight shifts are out of scope in v1).");
         RuleFor(x => x.WeekendDays).NotNull().Must(days => days.All(d => d is >= 0 and <= 6))

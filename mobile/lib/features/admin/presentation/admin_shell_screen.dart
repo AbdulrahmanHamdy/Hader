@@ -6,6 +6,8 @@ import 'package:hader_mobile/features/admin/presentation/tabs/admin_dashboard_ta
 import 'package:hader_mobile/features/admin/presentation/tabs/admin_employees_tab.dart';
 import 'package:hader_mobile/features/admin/presentation/tabs/admin_settings_tab.dart';
 import 'package:hader_mobile/features/auth/presentation/widgets/app_controls_bar.dart';
+import 'package:hader_mobile/features/notifications/presentation/notification_bell_button.dart';
+import 'package:hader_mobile/features/notifications/presentation/notification_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
 
 class AdminShellScreen extends ConsumerStatefulWidget {
@@ -25,9 +27,12 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
     if (!_initialized) {
       _initialized = true;
       final l10n = AppLocalizations.of(context);
-      Future.microtask(
-        () => ref.read(adminControllerProvider.notifier).loadAll(l10n),
-      );
+      Future.microtask(() {
+        ref.read(adminControllerProvider.notifier).loadAll(l10n);
+        ref
+            .read(notificationControllerProvider.notifier)
+            .syncAfterSignIn(l10n, isEmployee: false);
+      });
     }
   }
 
@@ -45,7 +50,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.adminHomeTitle),
-        actions: const [AppControlsActions()],
+        actions: const [
+          NotificationBellButton(route: '/admin/notifications'),
+          AppControlsActions(),
+        ],
       ),
       body: IndexedStack(index: _tabIndex, children: tabs),
       bottomNavigationBar: NavigationBar(

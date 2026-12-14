@@ -19,6 +19,17 @@ public sealed class HaderDbContext : DbContext, IHaderDbContext
     public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<Attendance> Attendances => Set<Attendance>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+    public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
+    public DbSet<CorrectionRequest> CorrectionRequests => Set<CorrectionRequest>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<PushToken> PushTokens => Set<PushToken>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<AnnouncementRead> AnnouncementReads => Set<AnnouncementRead>();
+    public DbSet<SalaryProfile> SalaryProfiles => Set<SalaryProfile>();
+    public DbSet<PayrollRule> PayrollRules => Set<PayrollRule>();
+    public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+    public DbSet<PayrollItem> PayrollItems => Set<PayrollItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,12 +38,19 @@ public sealed class HaderDbContext : DbContext, IHaderDbContext
 
         var isSqlServer = Database.IsSqlServer();
         var activeDeviceFilter = isSqlServer ? "[IsActive] = 1" : "IsActive = 1";
+        var pendingCorrectionFilter = isSqlServer ? "[Status] = 'Pending'" : "Status = 'Pending'";
 
         modelBuilder.Entity<Device>()
             .HasIndex(d => d.UserId)
             .HasDatabaseName("IX_Devices_UserId_Active")
             .IsUnique()
             .HasFilter(activeDeviceFilter);
+
+        modelBuilder.Entity<CorrectionRequest>()
+            .HasIndex(c => new { c.UserId, c.WorkDate })
+            .HasDatabaseName("IX_CorrectionRequests_UserId_WorkDate_Pending")
+            .IsUnique()
+            .HasFilter(pendingCorrectionFilter);
     }
 
     public async Task<bool> TryConsumeChallengeAsync(

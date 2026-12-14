@@ -93,7 +93,16 @@ public sealed class AttendanceService
             throw AppException.Conflict(ErrorCodes.AlreadyCheckedIn, "You have already checked in today.");
         }
 
-        var lateMinutes = AttendanceTimeCalculator.CalculateLateMinutes(now, workDate, settings);
+        var approvedLatePermMinutes = await _db.LeaveRequests
+            .AsNoTracking()
+            .Where(r =>
+                r.UserId == userId &&
+                r.Type == LeaveType.LateArrivalPermission &&
+                r.Status == RequestStatus.Approved &&
+                r.StartDate == workDate)
+            .SumAsync(r => r.PermissionMinutes ?? 0, ct);
+
+        var lateMinutes = AttendanceTimeCalculator.CalculateLateMinutes(now, workDate, settings, approvedLatePermMinutes);
 
         if (existing is null)
         {
@@ -252,10 +261,11 @@ public sealed class AttendanceService
             .ToListAsync(ct))
             .ToHashSet();
 
-        var expectedWorkingDays = AttendanceTimeCalculator.CountExpectedWorkingDays(
+        var weekendSet = settings.GetWeekendDaySet();
+        var workingDaySet = AttendanceTimeCalculator.EnumerateWorkingDays(
             monthStart,
             effectiveEnd,
-            settings.GetWeekendDaySet(),
+            weekendSet,
             holidayDates);
 
         var records = await _db.Attendances
@@ -263,11 +273,40 @@ public sealed class AttendanceService
             .Where(a => a.UserId == userId && a.WorkDate >= monthStart && a.WorkDate <= monthEnd)
             .ToListAsync(ct);
 
+        var approvedLeaves = await _db.LeaveRequests
+            .AsNoTracking()
+            .Where(r =>
+                r.UserId == userId &&
+                r.Status == RequestStatus.Approved &&
+                (r.Type == LeaveType.AnnualLeave || r.Type == LeaveType.SickLeave || r.Type == LeaveType.UnpaidLeave) &&
+                r.StartDate <= effectiveEnd &&
+                r.EndDate >= monthStart)
+            .ToListAsync(ct);
+
+        var coveredDates = records
+            .Where(r => r.CheckInUtc.HasValue)
+            .Select(r => r.WorkDate)
+            .ToHashSet();
+
+        foreach (var leave in approvedLeaves)
+        {
+            var s = leave.StartDate < monthStart ? monthStart : leave.StartDate;
+            var e = leave.EndDate > effectiveEnd ? effectiveEnd : leave.EndDate;
+            for (var d = s; d <= e; d = d.AddDays(1))
+            {
+                if (workingDaySet.Contains(d))
+                {
+                    coveredDates.Add(d);
+                }
+            }
+        }
+
+        var expectedWorkingDays = workingDaySet.Count;
         var presentDays = records.Count(r => r.CheckInUtc.HasValue);
         var lateMinutes = records.Sum(r => r.LateMinutes);
         var workedMinutes = records.Sum(r => r.WorkedMinutes ?? 0);
         var missingCheckOutDays = records.Count(r => r.CheckInUtc.HasValue && !r.CheckOutUtc.HasValue && r.WorkDate < today);
-        var absentDays = Math.Max(0, expectedWorkingDays - presentDays);
+        var absentDays = Math.Max(0, expectedWorkingDays - coveredDates.Count);
 
         return new MonthlySummaryDto(year, month, expectedWorkingDays, presentDays, absentDays, lateMinutes, workedMinutes, missingCheckOutDays);
     }

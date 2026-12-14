@@ -48,12 +48,47 @@ public interface IExcelExportService
         int month,
         string companyName,
         IReadOnlyList<EmployeeMonthlyReportDto> rows);
+
+    byte[] ExportPayrollRun(
+        int year,
+        int month,
+        string companyName,
+        IReadOnlyList<PayrollItemDto> items);
 }
 
 public interface IRevocationCache
 {
     void InvalidateUser(Guid userId);
     Task<bool> IsSessionActiveAsync(Guid userId, Guid deviceId, CancellationToken cancellationToken = default);
+}
+
+public sealed record StoredFileMetadata(
+    string RelativePath,
+    string SanitizedFileName,
+    string ContentType);
+
+public interface IPrivateFileStorage
+{
+    Task<StoredFileMetadata> SaveValidatedFileAsync(
+        Stream content,
+        string originalFileName,
+        bool allowPdf,
+        CancellationToken cancellationToken = default);
+
+    Task<Stream?> OpenReadAsync(string relativePath, CancellationToken cancellationToken = default);
+    Task DeleteAsync(string? relativePath, CancellationToken cancellationToken = default);
+}
+
+public sealed record PushSendResult(bool Succeeded, bool IsUnregistered);
+
+public interface IPushNotificationSender
+{
+    Task<PushSendResult> SendAsync(
+        string fcmToken,
+        string title,
+        string body,
+        IReadOnlyDictionary<string, string>? data = null,
+        CancellationToken cancellationToken = default);
 }
 
 public static class TokenScopes

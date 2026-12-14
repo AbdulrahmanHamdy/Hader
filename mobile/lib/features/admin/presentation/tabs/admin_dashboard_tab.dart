@@ -5,6 +5,10 @@ import 'package:hader_mobile/core/network/api_exception.dart';
 import 'package:hader_mobile/features/admin/presentation/admin_controller.dart';
 import 'package:hader_mobile/features/admin/presentation/screens/admin_audit_logs_screen.dart';
 import 'package:hader_mobile/features/admin/presentation/screens/admin_reports_screen.dart';
+import 'package:hader_mobile/features/announcements/presentation/admin_announcements_screen.dart';
+import 'package:hader_mobile/features/corrections/presentation/admin_corrections_screen.dart';
+import 'package:hader_mobile/features/leave/presentation/admin_leave_screen.dart';
+import 'package:hader_mobile/features/payroll/presentation/admin_payroll_screen.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
 
 class AdminDashboardTab extends ConsumerWidget {
@@ -119,6 +123,50 @@ class AdminDashboardTab extends ConsumerWidget {
           Card(
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.event_note_outlined),
+                  title: Text(l10n.leaveManagementTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminLeaveScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.edit_calendar_outlined),
+                  title: Text(l10n.correctionRequestsTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminCorrectionsScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.campaign_outlined),
+                  title: Text(l10n.announcementsTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminAnnouncementsScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.payments_outlined),
+                  title: Text(l10n.payrollTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminPayrollScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.table_chart_outlined),
                   title: Text(l10n.monthlyReportsButton),

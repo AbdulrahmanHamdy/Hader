@@ -55,6 +55,25 @@ public sealed class DatabaseSeeder
             _logger.LogInformation("Seeded default CompanySettings.");
         }
 
+        if (!await _db.PayrollRules.AnyAsync(r => r.Id == 1, ct))
+        {
+            _db.PayrollRules.Add(new PayrollRule
+            {
+                Id = 1,
+                DailyDivisor = 30.0000m,
+                StandardDailyHours = 8.00m,
+                LateDeductionMode = LateDeductionMode.PerMinuteProportional,
+                LateDeductionValue = 1.0000m,
+                AbsenceDeductionFactor = 1.0000m,
+                UnpaidLeaveDeductionFactor = 1.0000m,
+                OvertimeThresholdMinutes = 30,
+                OvertimeRateMultiplier = 1.5000m,
+                UpdatedAtUtc = now
+            });
+            await _db.SaveChangesAsync(ct);
+            _logger.LogInformation("Seeded default PayrollRules.");
+        }
+
         var adminExists = await _db.Users.AnyAsync(u => u.Role == UserRole.Admin, ct);
         if (!adminExists)
         {

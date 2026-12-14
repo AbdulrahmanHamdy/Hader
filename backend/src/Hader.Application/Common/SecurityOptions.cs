@@ -18,3 +18,12 @@ public sealed class SeedAdminOptions
     public string Email { get; set; } = "admin@hader.local";
     public string TemporaryPassword { get; set; } = string.Empty;
 }
+
+public sealed class FirebaseOptions
+{
+    public const string SectionName = "Firebase";
+    public string ProjectId { get; set; } = string.Empty;
+    public string ClientEmail { get; set; } = string.Empty;
+    public string PrivateKey { get; set; } = string.Empty;
+    public string ServiceAccountPath { get; set; } = string.Empty;
+}

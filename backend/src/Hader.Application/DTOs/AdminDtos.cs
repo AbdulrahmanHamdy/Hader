@@ -74,7 +74,8 @@ public sealed record CompanySettingsDto(
     int LateGraceMinutes,
     IReadOnlyList<int> WeekendDays,
     string TimeZoneId,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    int CorrectionMaxDaysBack = 7);
 
 public sealed record UpdateCompanySettingsRequest(
     string CompanyName,
@@ -86,7 +87,8 @@ public sealed record UpdateCompanySettingsRequest(
     TimeOnly WorkEndTime,
     int LateGraceMinutes,
     IReadOnlyList<int> WeekendDays,
-    string TimeZoneId);
+    string TimeZoneId,
+    int CorrectionMaxDaysBack = 7);
 
 public sealed record HolidayDto(Guid Id, DateOnly Date, string Name);
 

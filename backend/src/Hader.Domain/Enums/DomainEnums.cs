@@ -19,3 +19,43 @@ public enum ChallengePurpose
     CheckIn = 3,
     CheckOut = 4
 }
+
+public enum LeaveType
+{
+    AnnualLeave = 1,
+    SickLeave = 2,
+    UnpaidLeave = 3,
+    LateArrivalPermission = 4,
+    EarlyExitPermission = 5
+}
+
+public enum RequestStatus
+{
+    Pending = 1,
+    Approved = 2,
+    Rejected = 3,
+    Cancelled = 4
+}
+
+public enum NotificationType
+{
+    LeaveSubmitted = 1,
+    LeaveReviewed = 2,
+    CorrectionSubmitted = 3,
+    CorrectionReviewed = 4,
+    AnnouncementPublished = 5
+}
+
+public enum LateDeductionMode
+{
+    None = 1,
+    PerMinuteProportional = 2,
+    FixedPerMinute = 3,
+    GraceExcludedProportional = 4
+}
+
+public enum PayrollRunStatus
+{
+    Draft = 1,
+    Locked = 2
+}
