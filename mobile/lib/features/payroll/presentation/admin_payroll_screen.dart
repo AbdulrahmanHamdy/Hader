@@ -332,7 +332,6 @@ class _SalariesTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final salaries = ref.watch(
       adminPayrollControllerProvider.select((s) => s.salaries),
     );
