@@ -194,46 +194,68 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen>
                                           label: Text(l10n.viewAttachmentButton),
                                         ),
                                       ),
-                                    if (req.status == RequestStatus.pending)
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.end,
-                                        children: [
-                                          TextButton(
-                                            onPressed: state.isBusy
-                                                ? null
-                                                : () => _rejectDialog(
-                                                    context, req, notifier, l10n),
-                                            child: Text(l10n.rejectButton),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          FilledButton(
-                                            onPressed: state.isBusy
-                                                ? null
-                                                : () async {
-                                                    await notifier.approve(
-                                                        req.id, l10n);
-                                                    if (!context.mounted) return;
-                                                    final err = ref
-                                                        .read(
-                                                            adminLeaveControllerProvider)
-                                                        .errorMessage;
-                                                    ScaffoldMessenger.of(context)
-                                                        .showSnackBar(
-                                                      SnackBar(
-                                                        content: Text(
-                                                          err ??
-                                                              l10n
-                                                                  .requestApprovedMsg,
+                                    if (req.status == RequestStatus.pending) ...[
+                                      const SizedBox(height: 10),
+                                      Align(
+                                        alignment:
+                                            AlignmentDirectional.centerEnd,
+                                        child: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: [
+                                            OutlinedButton.icon(
+                                              onPressed: state.isBusy
+                                                  ? null
+                                                  : () => _rejectDialog(
+                                                      context,
+                                                      req,
+                                                      notifier,
+                                                      l10n),
+                                              icon: const Icon(Icons.close,
+                                                  size: 18),
+                                              label: Text(l10n.rejectButton),
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor:
+                                                    theme.colorScheme.error,
+                                                side: BorderSide(
+                                                    color: theme
+                                                        .colorScheme.error),
+                                              ),
+                                            ),
+                                            FilledButton.icon(
+                                              onPressed: state.isBusy
+                                                  ? null
+                                                  : () async {
+                                                      await notifier.approve(
+                                                          req.id, l10n);
+                                                      if (!context.mounted) {
+                                                        return;
+                                                      }
+                                                      final err = ref
+                                                          .read(
+                                                              adminLeaveControllerProvider)
+                                                          .errorMessage;
+                                                      ScaffoldMessenger.of(
+                                                              context)
+                                                          .showSnackBar(
+                                                        SnackBar(
+                                                          content: Text(
+                                                            err ??
+                                                                l10n
+                                                                    .requestApprovedMsg,
+                                                          ),
                                                         ),
-                                                      ),
-                                                    );
-                                                  },
-                                            child: Text(l10n.approveButton),
-                                          ),
-                                        ],
-                                      )
-                                    else if (req.status == RequestStatus.approved)
+                                                      );
+                                                    },
+                                              icon: const Icon(Icons.check,
+                                                  size: 18),
+                                              label: Text(l10n.approveButton),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ] else if (req.status ==
+                                        RequestStatus.approved)
                                       Align(
                                         alignment:
                                             AlignmentDirectional.centerEnd,

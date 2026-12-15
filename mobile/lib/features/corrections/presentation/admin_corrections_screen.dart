@@ -300,21 +300,32 @@ class _AdminCorrectionCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(item.reason),
-            if (item.status == RequestStatus.pending)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: isBusy ? null : onReject,
-                    child: Text(l10n.rejectButton),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: isBusy ? null : onApprove,
-                    child: Text(l10n.approveButton),
-                  ),
-                ],
+            if (item.status == RequestStatus.pending) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: isBusy ? null : onReject,
+                      icon: const Icon(Icons.close, size: 18),
+                      label: Text(l10n.rejectButton),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
+                        side: BorderSide(color: theme.colorScheme.error),
+                      ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: isBusy ? null : onApprove,
+                      icon: const Icon(Icons.check, size: 18),
+                      label: Text(l10n.approveButton),
+                    ),
+                  ],
+                ),
               ),
+            ],
           ],
         ),
       ),
