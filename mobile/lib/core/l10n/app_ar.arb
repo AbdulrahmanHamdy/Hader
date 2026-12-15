@@ -379,5 +379,11 @@
   "lateModeGraceExcluded": "نسبي بعد فترة السماح",
   "yearLabel": "السنة",
   "monthLabel": "الشهر",
-  "saveButton": "حفظ"
+  "saveButton": "حفظ",
+  "adminNavRequests": "الطلبات",
+  "addOrCorrectAttendanceButton": "إضافة / تصحيح حضور",
+  "selectEmployeeLabel": "الموظف",
+  "requestApprovedMsg": "تمت الموافقة على الطلب",
+  "requestRejectedMsg": "تم رفض الطلب",
+  "clearTimeLabel": "مسح"
 }

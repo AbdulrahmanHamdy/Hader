@@ -531,16 +531,94 @@ public sealed class AdminService
             .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw AppException.NotFound("Attendance record not found.");
 
-        var oldSnapshot = new
-        {
-            attendance.CheckInUtc,
-            attendance.CheckOutUtc,
-            attendance.LateMinutes,
-            attendance.WorkedMinutes
-        };
+        return await ApplyManualEditAsync(
+            actorId,
+            attendance,
+            attendance.User,
+            request.CheckInUtc,
+            request.CheckOutUtc,
+            request.Reason,
+            "ATTENDANCE_MANUALLY_EDITED",
+            settings,
+            today,
+            now,
+            ipAddress,
+            ct);
+    }
 
-        attendance.CheckInUtc = request.CheckInUtc.HasValue ? DateTime.SpecifyKind(request.CheckInUtc.Value, DateTimeKind.Utc) : null;
-        attendance.CheckOutUtc = request.CheckOutUtc.HasValue ? DateTime.SpecifyKind(request.CheckOutUtc.Value, DateTimeKind.Utc) : null;
+    public async Task<AttendanceDetailDto> ManualUpsertAttendanceAsync(
+        Guid actorId,
+        ManualUpsertAttendanceRequest request,
+        string? ipAddress,
+        CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var settings = await GetSettingsEntityAsync(ct);
+        var today = AttendanceTimeCalculator.GetWorkDate(now, settings.TimeZoneId);
+
+        var employee = await _db.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == request.UserId && u.Role == UserRole.Employee, ct)
+            ?? throw AppException.NotFound("Employee not found.");
+
+        var attendance = await _db.Attendances
+            .FirstOrDefaultAsync(a => a.UserId == request.UserId && a.WorkDate == request.WorkDate, ct);
+
+        var action = "ATTENDANCE_MANUALLY_EDITED";
+        if (attendance is null)
+        {
+            attendance = new Attendance
+            {
+                Id = Guid.NewGuid(),
+                UserId = employee.Id,
+                WorkDate = request.WorkDate
+            };
+            _db.Attendances.Add(attendance);
+            action = "ATTENDANCE_MANUALLY_CREATED";
+        }
+
+        return await ApplyManualEditAsync(
+            actorId,
+            attendance,
+            employee,
+            request.CheckInUtc,
+            request.CheckOutUtc,
+            request.Reason,
+            action,
+            settings,
+            today,
+            now,
+            ipAddress,
+            ct);
+    }
+
+    private async Task<AttendanceDetailDto> ApplyManualEditAsync(
+        Guid actorId,
+        Attendance attendance,
+        User employee,
+        DateTime? checkInUtc,
+        DateTime? checkOutUtc,
+        string reason,
+        string auditAction,
+        CompanySettings settings,
+        DateOnly today,
+        DateTime now,
+        string? ipAddress,
+        CancellationToken ct)
+    {
+        var oldSnapshot = attendance.CheckInUtc.HasValue || attendance.CheckOutUtc.HasValue
+            ? new
+            {
+                attendance.CheckInUtc,
+                attendance.CheckOutUtc,
+                attendance.LateMinutes,
+                attendance.WorkedMinutes
+            }
+            : null;
+
+        attendance.CheckInUtc = checkInUtc.HasValue ? DateTime.SpecifyKind(checkInUtc.Value, DateTimeKind.Utc) : null;
+        attendance.CheckOutUtc = checkOutUtc.HasValue ? DateTime.SpecifyKind(checkOutUtc.Value, DateTimeKind.Utc) : null;
+
         var approvedPermMinutes = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
@@ -549,12 +627,13 @@ public sealed class AdminService
                 r.Status == RequestStatus.Approved &&
                 r.StartDate == attendance.WorkDate)
             .SumAsync(r => r.PermissionMinutes ?? 0, ct);
+
         attendance.LateMinutes = attendance.CheckInUtc.HasValue
             ? AttendanceTimeCalculator.CalculateLateMinutes(attendance.CheckInUtc.Value, attendance.WorkDate, settings, approvedPermMinutes)
             : 0;
         attendance.WorkedMinutes = AttendanceTimeCalculator.CalculateWorkedMinutes(attendance.CheckInUtc, attendance.CheckOutUtc);
         attendance.IsManuallyEdited = true;
-        attendance.ManualEditReason = request.Reason.Trim();
+        attendance.ManualEditReason = reason.Trim();
         attendance.LastEditedById = actorId;
         attendance.LastEditedAtUtc = now;
 
@@ -562,12 +641,14 @@ public sealed class AdminService
 
         await _audit.LogAsync(
             actorId,
-            "ATTENDANCE_MANUALLY_EDITED",
+            auditAction,
             "Attendance",
-            id.ToString(),
+            attendance.Id.ToString(),
             oldSnapshot,
             new
             {
+                attendance.UserId,
+                attendance.WorkDate,
                 attendance.CheckInUtc,
                 attendance.CheckOutUtc,
                 attendance.LateMinutes,
@@ -577,7 +658,7 @@ public sealed class AdminService
             ipAddress,
             ct);
 
-        return MapAttendanceDetail(attendance, today);
+        return MapAttendanceDetail(attendance, today, employee);
     }
 
     public async Task<IReadOnlyList<EmployeeMonthlyReportDto>> GetMonthlyReportAsync(
@@ -834,13 +915,14 @@ public sealed class AdminService
             s.CorrectionMaxDaysBack);
     }
 
-    private static AttendanceDetailDto MapAttendanceDetail(Attendance a, DateOnly today)
+    private static AttendanceDetailDto MapAttendanceDetail(Attendance a, DateOnly today, User? userOverride = null)
     {
+        var user = userOverride ?? a.User;
         return new AttendanceDetailDto(
             a.Id,
             a.UserId,
-            a.User.FullName,
-            a.User.Email,
+            user.FullName,
+            user.Email,
             a.WorkDate,
             a.CheckInUtc,
             a.CheckOutUtc,

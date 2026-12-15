@@ -7,7 +7,9 @@ import 'package:hader_mobile/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 
 class AdminCorrectionsScreen extends ConsumerStatefulWidget {
-  const AdminCorrectionsScreen({super.key});
+  final bool embedded;
+
+  const AdminCorrectionsScreen({super.key, this.embedded = false});
 
   @override
   ConsumerState<AdminCorrectionsScreen> createState() =>
@@ -37,80 +39,96 @@ class _AdminCorrectionsScreenState
     final notifier = ref.read(adminCorrectionControllerProvider.notifier);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.correctionRequestsTitle)),
-      body: Column(
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: Row(
-              children: [
-                FilterChip(
-                  label: Text(l10n.allFilter),
-                  selected: state.statusFilter == null,
-                  onSelected: (_) => notifier.setStatusFilter(null, l10n),
-                ),
-                const SizedBox(width: 8),
-                ...RequestStatus.values.map(
-                  (s) => Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: FilterChip(
-                      label: Text(s.label(l10n)),
-                      selected: state.statusFilter == s,
-                      onSelected: (_) => notifier.setStatusFilter(s, l10n),
-                    ),
+    final body = Column(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: Row(
+            children: [
+              FilterChip(
+                label: Text(l10n.allFilter),
+                selected: state.statusFilter == null,
+                onSelected: (_) => notifier.setStatusFilter(null, l10n),
+              ),
+              const SizedBox(width: 8),
+              ...RequestStatus.values.map(
+                (s) => Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: FilterChip(
+                    label: Text(s.label(l10n)),
+                    selected: state.statusFilter == s,
+                    onSelected: (_) => notifier.setStatusFilter(s, l10n),
                   ),
                 ),
-              ],
+              ),
+            ],
+          ),
+        ),
+        if (state.errorMessage != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Text(
+              state.errorMessage!,
+              style: TextStyle(color: theme.colorScheme.error),
             ),
           ),
-          if (state.errorMessage != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Text(
-                state.errorMessage!,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            ),
-          Expanded(
-            child: state.isLoading && state.items.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
-                    onRefresh: () => notifier.loadAll(l10n),
-                    child: state.items.isEmpty
-                        ? ListView(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.all(32),
-                                child: Text(
-                                  l10n.noCorrectionsFound,
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ],
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: state.items.length,
-                            itemBuilder: (ctx, idx) => _AdminCorrectionCard(
-                              item: state.items[idx],
-                              l10n: l10n,
-                              isBusy: state.isBusy,
-                              onApprove: () =>
-                                  notifier.approve(state.items[idx].id, l10n),
-                              onReject: () => _rejectDialog(
-                                context,
-                                state.items[idx],
-                                notifier,
-                                l10n,
+        Expanded(
+          child: state.isLoading && state.items.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: () => notifier.loadAll(l10n),
+                  child: state.items.isEmpty
+                      ? ListView(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Text(
+                                l10n.noCorrectionsFound,
+                                textAlign: TextAlign.center,
                               ),
                             ),
+                          ],
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: state.items.length,
+                          itemBuilder: (ctx, idx) => _AdminCorrectionCard(
+                            item: state.items[idx],
+                            l10n: l10n,
+                            isBusy: state.isBusy,
+                            onApprove: () async {
+                              await notifier.approve(state.items[idx].id, l10n);
+                              if (!context.mounted) return;
+                              final err = ref
+                                  .read(adminCorrectionControllerProvider)
+                                  .errorMessage;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(err ?? l10n.requestApprovedMsg),
+                                ),
+                              );
+                            },
+                            onReject: () => _rejectDialog(
+                              context,
+                              state.items[idx],
+                              notifier,
+                              l10n,
+                            ),
                           ),
-                  ),
-          ),
-        ],
-      ),
+                        ),
+                ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return body;
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.correctionRequestsTitle)),
+      body: body,
     );
   }
 
@@ -120,39 +138,74 @@ class _AdminCorrectionsScreenState
     AdminCorrectionController notifier,
     AppLocalizations l10n,
   ) async {
-    final formKey = GlobalKey<FormState>();
-    final reasonCtrl = TextEditingController();
-
-    await showDialog<void>(
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.rejectButton),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: reasonCtrl,
-            maxLines: 3,
-            decoration: InputDecoration(labelText: l10n.rejectionReasonLabel),
-            validator: (v) => (v == null || v.trim().length < 3)
-                ? l10n.validationRequired
-                : null,
-          ),
+      builder: (_) =>
+          _RejectCorrectionDialog(itemId: item.id, notifier: notifier),
+    );
+    if (ok == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.requestRejectedMsg)),
+      );
+    }
+  }
+}
+
+class _RejectCorrectionDialog extends StatefulWidget {
+  final String itemId;
+  final AdminCorrectionController notifier;
+
+  const _RejectCorrectionDialog({
+    required this.itemId,
+    required this.notifier,
+  });
+
+  @override
+  State<_RejectCorrectionDialog> createState() =>
+      _RejectCorrectionDialogState();
+}
+
+class _RejectCorrectionDialogState extends State<_RejectCorrectionDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _reasonCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.rejectButton),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _reasonCtrl,
+          maxLines: 3,
+          decoration: InputDecoration(labelText: l10n.rejectionReasonLabel),
+          validator: (v) => (v == null || v.trim().length < 3)
+              ? l10n.validationRequired
+              : null,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.cancelLabel),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final ok = await notifier.reject(item.id, reasonCtrl.text, l10n);
-              if (ok && ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: Text(l10n.rejectButton),
-          ),
-        ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: () async {
+            if (!_formKey.currentState!.validate()) return;
+            final ok = await widget.notifier
+                .reject(widget.itemId, _reasonCtrl.text, l10n);
+            if (ok && mounted) Navigator.of(context).pop(true);
+          },
+          child: Text(l10n.rejectButton),
+        ),
+      ],
     );
   }
 }

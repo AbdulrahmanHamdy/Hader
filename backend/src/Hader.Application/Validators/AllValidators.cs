@@ -154,6 +154,24 @@ public sealed class ManualEditAttendanceRequestValidator : AbstractValidator<Man
     {
         RuleFor(x => x.Reason).NotEmpty().MinimumLength(5).MaximumLength(500);
         RuleFor(x => x)
+            .Must(x => !x.CheckOutUtc.HasValue || x.CheckInUtc.HasValue)
+            .WithMessage("Check-out cannot be set without a check-in time.");
+        RuleFor(x => x)
+            .Must(x => !x.CheckInUtc.HasValue || !x.CheckOutUtc.HasValue || x.CheckOutUtc >= x.CheckInUtc)
+            .WithMessage("Check-out time cannot be earlier than check-in time.");
+    }
+}
+
+public sealed class ManualUpsertAttendanceRequestValidator : AbstractValidator<ManualUpsertAttendanceRequest>
+{
+    public ManualUpsertAttendanceRequestValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty();
+        RuleFor(x => x.Reason).NotEmpty().MinimumLength(5).MaximumLength(500);
+        RuleFor(x => x)
+            .Must(x => !x.CheckOutUtc.HasValue || x.CheckInUtc.HasValue)
+            .WithMessage("Check-out cannot be set without a check-in time.");
+        RuleFor(x => x)
             .Must(x => !x.CheckInUtc.HasValue || !x.CheckOutUtc.HasValue || x.CheckOutUtc >= x.CheckInUtc)
             .WithMessage("Check-out time cannot be earlier than check-in time.");
     }

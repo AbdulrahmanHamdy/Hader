@@ -4,6 +4,7 @@ import 'package:hader_mobile/features/admin/presentation/admin_controller.dart';
 import 'package:hader_mobile/features/admin/presentation/tabs/admin_attendance_tab.dart';
 import 'package:hader_mobile/features/admin/presentation/tabs/admin_dashboard_tab.dart';
 import 'package:hader_mobile/features/admin/presentation/tabs/admin_employees_tab.dart';
+import 'package:hader_mobile/features/admin/presentation/tabs/admin_requests_tab.dart';
 import 'package:hader_mobile/features/admin/presentation/tabs/admin_settings_tab.dart';
 import 'package:hader_mobile/features/auth/presentation/widgets/app_controls_bar.dart';
 import 'package:hader_mobile/features/notifications/presentation/notification_bell_button.dart';
@@ -44,6 +45,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       AdminDashboardTab(),
       AdminEmployeesTab(),
       AdminAttendanceTab(),
+      AdminRequestsTab(),
       AdminSettingsTab(),
     ];
 
@@ -55,7 +57,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           AppControlsActions(),
         ],
       ),
-      body: IndexedStack(index: _tabIndex, children: tabs),
+      body: tabs[_tabIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
@@ -71,6 +73,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           NavigationDestination(
             icon: const Icon(Icons.fact_check_outlined),
             label: l10n.adminNavAttendance,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.approval_outlined),
+            label: l10n.adminNavRequests,
           ),
           NavigationDestination(
             icon: const Icon(Icons.settings_outlined),

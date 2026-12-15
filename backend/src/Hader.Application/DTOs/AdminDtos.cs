@@ -136,6 +136,13 @@ public sealed record ManualEditAttendanceRequest(
     DateTime? CheckOutUtc,
     string Reason);
 
+public sealed record ManualUpsertAttendanceRequest(
+    Guid UserId,
+    DateOnly WorkDate,
+    DateTime? CheckInUtc,
+    DateTime? CheckOutUtc,
+    string Reason);
+
 public sealed record EmployeeMonthlyReportDto(
     Guid EmployeeId,
     string FullName,

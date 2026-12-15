@@ -310,5 +310,11 @@
   "lateModeGraceExcluded": "Proportional after grace minutes",
   "yearLabel": "Year",
   "monthLabel": "Month",
-  "saveButton": "Save"
+  "saveButton": "Save",
+  "adminNavRequests": "Requests",
+  "addOrCorrectAttendanceButton": "Add / Correct",
+  "selectEmployeeLabel": "Employee",
+  "requestApprovedMsg": "Request approved",
+  "requestRejectedMsg": "Request rejected",
+  "clearTimeLabel": "Clear"
 }

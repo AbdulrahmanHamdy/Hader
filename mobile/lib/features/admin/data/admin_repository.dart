@@ -309,6 +309,30 @@ class AdminRepository {
     }
   }
 
+  Future<AttendanceDetail> manualUpsertAttendance({
+    required String userId,
+    required String workDate,
+    DateTime? checkInUtc,
+    DateTime? checkOutUtc,
+    required String reason,
+  }) async {
+    try {
+      final resp = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/admin/attendance/manual',
+        data: {
+          'userId': userId,
+          'workDate': workDate,
+          'checkInUtc': checkInUtc?.toUtc().toIso8601String(),
+          'checkOutUtc': checkOutUtc?.toUtc().toIso8601String(),
+          'reason': reason.trim(),
+        },
+      );
+      return AttendanceDetail.fromJson(resp.data!);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
   Future<List<MonthlyReportRow>> getMonthlyReport({
     required int year,
     required int month,

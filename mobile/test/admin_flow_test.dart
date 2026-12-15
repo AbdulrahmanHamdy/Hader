@@ -17,6 +17,8 @@ import 'package:hader_mobile/l10n/app_localizations.dart';
 class _FakeAdminRepo extends AdminRepository {
   double? savedLat;
   double? savedLng;
+  String? upsertedUserId;
+  String? upsertedReason;
 
   _FakeAdminRepo() : super(Dio());
 
@@ -128,6 +130,29 @@ class _FakeAdminRepo extends AdminRepository {
       totalPages: 1,
     );
   }
+
+  @override
+  Future<AttendanceDetail> manualUpsertAttendance({
+    required String userId,
+    required String workDate,
+    DateTime? checkInUtc,
+    DateTime? checkOutUtc,
+    required String reason,
+  }) async {
+    upsertedUserId = userId;
+    upsertedReason = reason;
+    return AttendanceDetail(
+      id: 'att-new',
+      userId: userId,
+      employeeName: 'Sara Ahmed',
+      employeeEmail: 'sara@hader.test',
+      workDate: workDate,
+      lateMinutes: 0,
+      isManuallyEdited: true,
+      manualEditReason: reason,
+      isMissingCheckOut: false,
+    );
+  }
 }
 
 class _FakeAdminLocation extends LocationService {
@@ -190,5 +215,23 @@ void main() {
 
     expect(find.text('30.123456'), findsOneWidget);
     expect(find.text('31.654321'), findsOneWidget);
+
+    // Navigate to Attendance tab and submit Add / Correct Attendance
+    await tester.tap(find.text('Attendance'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add / Correct'), findsOneWidget);
+    await tester.tap(find.text('Add / Correct'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Reason (mandatory)'),
+      'Employee forgot phone at home',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(repo.upsertedUserId, 'e1');
+    expect(repo.upsertedReason, 'Employee forgot phone at home');
   });
 }

@@ -97,6 +97,35 @@ public sealed class CorrectionFlowTests
                     $"/api/v1/admin/corrections/{pending2.Id}/reject",
                     new RejectRequestDto("No gate badge swipe recorded."));
                 validReject.EnsureSuccessStatusCode();
+
+                // 6) Admin directly creates & updates a missing attendance day via POST /api/v1/admin/attendance/manual
+                var empDetail = (await empResp.Content.ReadFromJsonAsync<EmployeeDetailDto>(TestWebApplicationFactory.JsonOptions))!;
+                var manualDate = new DateOnly(2026, 12, 8);
+                var manualCreate = await adminClient.PostAsJsonAsync("/api/v1/admin/attendance/manual",
+                    new ManualUpsertAttendanceRequest(
+                        empDetail.Id,
+                        manualDate,
+                        new DateTime(2026, 12, 8, 7, 20, 0, DateTimeKind.Utc), // 09:20 Cairo -> 20 late mins
+                        new DateTime(2026, 12, 8, 15, 20, 0, DateTimeKind.Utc),
+                        "Admin entered forgotten attendance"));
+                manualCreate.EnsureSuccessStatusCode();
+                var createdAtt = (await manualCreate.Content.ReadFromJsonAsync<AttendanceDetailDto>(TestWebApplicationFactory.JsonOptions))!;
+                Assert.True(createdAtt.IsManuallyEdited);
+                Assert.Equal(20, createdAtt.LateMinutes);
+                Assert.Equal(480, createdAtt.WorkedMinutes);
+
+                // Updating the same date via upsert updates existing row cleanly
+                var manualUpdate = await adminClient.PostAsJsonAsync("/api/v1/admin/attendance/manual",
+                    new ManualUpsertAttendanceRequest(
+                        empDetail.Id,
+                        manualDate,
+                        new DateTime(2026, 12, 8, 7, 0, 0, DateTimeKind.Utc), // on time -> 0 late mins
+                        new DateTime(2026, 12, 8, 15, 0, 0, DateTimeKind.Utc),
+                        "Corrected arrival per gate log"));
+                manualUpdate.EnsureSuccessStatusCode();
+                var updatedAtt = (await manualUpdate.Content.ReadFromJsonAsync<AttendanceDetailDto>(TestWebApplicationFactory.JsonOptions))!;
+                Assert.Equal(createdAtt.Id, updatedAtt.Id);
+                Assert.Equal(0, updatedAtt.LateMinutes);
             }
         }
     }

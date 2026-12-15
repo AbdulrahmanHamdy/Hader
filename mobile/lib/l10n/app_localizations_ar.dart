@@ -997,4 +997,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get monthLabel => 'الشهر';
+
+  @override
+  String get adminNavRequests => 'الطلبات';
+
+  @override
+  String get addOrCorrectAttendanceButton => 'إضافة / تصحيح حضور';
+
+  @override
+  String get selectEmployeeLabel => 'الموظف';
+
+  @override
+  String get requestApprovedMsg => 'تمت الموافقة على الطلب';
+
+  @override
+  String get requestRejectedMsg => 'تم رفض الطلب';
+
+  @override
+  String get clearTimeLabel => 'مسح';
 }

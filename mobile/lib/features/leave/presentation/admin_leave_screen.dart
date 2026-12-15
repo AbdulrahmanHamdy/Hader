@@ -9,7 +9,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 class AdminLeaveScreen extends ConsumerStatefulWidget {
-  const AdminLeaveScreen({super.key});
+  final bool embedded;
+
+  const AdminLeaveScreen({super.key, this.embedded = false});
 
   @override
   ConsumerState<AdminLeaveScreen> createState() => _AdminLeaveScreenState();
@@ -50,24 +52,37 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen>
     final state = ref.watch(adminLeaveControllerProvider);
     final notifier = ref.read(adminLeaveControllerProvider.notifier);
 
+    final tabBar = TabBar(
+      controller: _tabController,
+      tabs: [
+        Tab(text: l10n.leaveRequestsTab),
+        Tab(text: l10n.leaveBalancesTab),
+      ],
+    );
+
+    final tabViews = TabBarView(
+      controller: _tabController,
+      children: [
+        _buildRequestsTab(context, state, notifier, l10n),
+        _buildBalancesTab(context, state, notifier, l10n),
+      ],
+    );
+
+    if (widget.embedded) {
+      return Column(
+        children: [
+          tabBar,
+          Expanded(child: tabViews),
+        ],
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.leaveManagementTitle),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: l10n.leaveRequestsTab),
-            Tab(text: l10n.leaveBalancesTab),
-          ],
-        ),
+        bottom: tabBar,
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildRequestsTab(context, state, notifier, l10n),
-          _buildBalancesTab(context, state, notifier, l10n),
-        ],
-      ),
+      body: tabViews,
     );
   }
 
@@ -195,8 +210,25 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen>
                                           FilledButton(
                                             onPressed: state.isBusy
                                                 ? null
-                                                : () => notifier.approve(
-                                                    req.id, l10n),
+                                                : () async {
+                                                    await notifier.approve(
+                                                        req.id, l10n);
+                                                    if (!context.mounted) return;
+                                                    final err = ref
+                                                        .read(
+                                                            adminLeaveControllerProvider)
+                                                        .errorMessage;
+                                                    ScaffoldMessenger.of(context)
+                                                        .showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          err ??
+                                                              l10n
+                                                                  .requestApprovedMsg,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  },
                                             child: Text(l10n.approveButton),
                                           ),
                                         ],
@@ -270,40 +302,15 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen>
     AdminLeaveController notifier,
     AppLocalizations l10n,
   ) async {
-    final formKey = GlobalKey<FormState>();
-    final reasonCtrl = TextEditingController();
-
-    await showDialog<void>(
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.rejectButton),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: reasonCtrl,
-            maxLines: 3,
-            decoration: InputDecoration(labelText: l10n.rejectionReasonLabel),
-            validator: (v) => (v == null || v.trim().length < 3)
-                ? l10n.validationRequired
-                : null,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.cancelLabel),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final ok = await notifier.reject(req.id, reasonCtrl.text, l10n);
-              if (ok && ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: Text(l10n.rejectButton),
-          ),
-        ],
-      ),
+      builder: (_) => _RejectLeaveDialog(reqId: req.id, notifier: notifier),
     );
+    if (ok == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.requestRejectedMsg)),
+      );
+    }
   }
 
   Future<void> _editBalanceDialog(
@@ -312,70 +319,9 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen>
     AdminLeaveController notifier,
     AppLocalizations l10n,
   ) async {
-    final formKey = GlobalKey<FormState>();
-    final annCtrl = TextEditingController(text: '${b.annualTotalDays}');
-    final sickCtrl = TextEditingController(text: '${b.sickTotalDays}');
-
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${l10n.setBalanceTitle} (${b.year})'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(b.employeeName),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: annCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration:
-                    InputDecoration(labelText: l10n.annualTotalDaysLabel),
-                validator: (v) {
-                  final d = double.tryParse(v ?? '');
-                  return (d == null || d < 0 || d > 365)
-                      ? l10n.validationRequired
-                      : null;
-                },
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: sickCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: l10n.sickTotalDaysLabel),
-                validator: (v) {
-                  final d = double.tryParse(v ?? '');
-                  return (d == null || d < 0 || d > 365)
-                      ? l10n.validationRequired
-                      : null;
-                },
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.cancelLabel),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final ok = await notifier.updateBalance(
-                userId: b.userId,
-                annualTotal: double.parse(annCtrl.text),
-                sickTotal: double.parse(sickCtrl.text),
-                l10n: l10n,
-              );
-              if (ok && ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: Text(l10n.saveButton),
-          ),
-        ],
-      ),
+      builder: (_) => _EditBalanceDialog(balance: b, notifier: notifier),
     );
   }
 
@@ -399,5 +345,157 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen>
         );
       }
     }
+  }
+}
+
+class _RejectLeaveDialog extends StatefulWidget {
+  final String reqId;
+  final AdminLeaveController notifier;
+
+  const _RejectLeaveDialog({required this.reqId, required this.notifier});
+
+  @override
+  State<_RejectLeaveDialog> createState() => _RejectLeaveDialogState();
+}
+
+class _RejectLeaveDialogState extends State<_RejectLeaveDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _reasonCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.rejectButton),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _reasonCtrl,
+          maxLines: 3,
+          decoration: InputDecoration(labelText: l10n.rejectionReasonLabel),
+          validator: (v) => (v == null || v.trim().length < 3)
+              ? l10n.validationRequired
+              : null,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: () async {
+            if (!_formKey.currentState!.validate()) return;
+            final ok = await widget.notifier
+                .reject(widget.reqId, _reasonCtrl.text, l10n);
+            if (ok && mounted) Navigator.of(context).pop(true);
+          },
+          child: Text(l10n.rejectButton),
+        ),
+      ],
+    );
+  }
+}
+
+class _EditBalanceDialog extends StatefulWidget {
+  final LeaveBalance balance;
+  final AdminLeaveController notifier;
+
+  const _EditBalanceDialog({
+    required this.balance,
+    required this.notifier,
+  });
+
+  @override
+  State<_EditBalanceDialog> createState() => _EditBalanceDialogState();
+}
+
+class _EditBalanceDialogState extends State<_EditBalanceDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _annCtrl;
+  late final TextEditingController _sickCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _annCtrl = TextEditingController(text: '${widget.balance.annualTotalDays}');
+    _sickCtrl = TextEditingController(text: '${widget.balance.sickTotalDays}');
+  }
+
+  @override
+  void dispose() {
+    _annCtrl.dispose();
+    _sickCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final b = widget.balance;
+    return AlertDialog(
+      title: Text('${l10n.setBalanceTitle} (${b.year})'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(b.employeeName),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _annCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration:
+                  InputDecoration(labelText: l10n.annualTotalDaysLabel),
+              validator: (v) {
+                final d = double.tryParse(v ?? '');
+                return (d == null || d < 0 || d > 365)
+                    ? l10n.validationRequired
+                    : null;
+              },
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _sickCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l10n.sickTotalDaysLabel),
+              validator: (v) {
+                final d = double.tryParse(v ?? '');
+                return (d == null || d < 0 || d > 365)
+                    ? l10n.validationRequired
+                    : null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: () async {
+            if (!_formKey.currentState!.validate()) return;
+            final ok = await widget.notifier.updateBalance(
+              userId: b.userId,
+              annualTotal: double.parse(_annCtrl.text),
+              sickTotal: double.parse(_sickCtrl.text),
+              l10n: l10n,
+            );
+            if (ok && mounted) Navigator.of(context).pop();
+          },
+          child: Text(l10n.saveButton),
+        ),
+      ],
+    );
   }
 }

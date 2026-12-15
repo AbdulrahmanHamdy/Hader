@@ -1002,4 +1002,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get monthLabel => 'Month';
+
+  @override
+  String get adminNavRequests => 'Requests';
+
+  @override
+  String get addOrCorrectAttendanceButton => 'Add / Correct';
+
+  @override
+  String get selectEmployeeLabel => 'Employee';
+
+  @override
+  String get requestApprovedMsg => 'Request approved';
+
+  @override
+  String get requestRejectedMsg => 'Request rejected';
+
+  @override
+  String get clearTimeLabel => 'Clear';
 }

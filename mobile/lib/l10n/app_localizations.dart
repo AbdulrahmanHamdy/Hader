@@ -1954,6 +1954,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الشهر'**
   String get monthLabel;
+
+  /// No description provided for @adminNavRequests.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطلبات'**
+  String get adminNavRequests;
+
+  /// No description provided for @addOrCorrectAttendanceButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة / تصحيح حضور'**
+  String get addOrCorrectAttendanceButton;
+
+  /// No description provided for @selectEmployeeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموظف'**
+  String get selectEmployeeLabel;
+
+  /// No description provided for @requestApprovedMsg.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت الموافقة على الطلب'**
+  String get requestApprovedMsg;
+
+  /// No description provided for @requestRejectedMsg.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم رفض الطلب'**
+  String get requestRejectedMsg;
+
+  /// No description provided for @clearTimeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح'**
+  String get clearTimeLabel;
 }
 
 class _AppLocalizationsDelegate

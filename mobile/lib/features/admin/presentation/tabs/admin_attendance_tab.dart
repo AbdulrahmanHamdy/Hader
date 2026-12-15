@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hader_mobile/core/network/api_exception.dart';
 import 'package:hader_mobile/features/admin/data/admin_models.dart';
 import 'package:hader_mobile/features/admin/presentation/admin_controller.dart';
+import 'package:hader_mobile/features/auth/data/auth_models.dart';
+import 'package:hader_mobile/features/corrections/presentation/admin_corrections_screen.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 
@@ -20,8 +22,38 @@ class AdminAttendanceTab extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => _ManualAttendanceDialog(
+                    employees: state.employees
+                        .where((e) => e.role == UserRole.employee)
+                        .toList(),
+                  ),
+                ),
+                icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                label: Text(l10n.addOrCorrectAttendanceButton),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AdminCorrectionsScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.pending_actions_outlined, size: 18),
+                label: Text(l10n.correctionRequestsTitle),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
           child: DropdownButtonFormField<String?>(
-            value: state.attendanceEmployeeId,
+            initialValue: state.attendanceEmployeeId,
             decoration: InputDecoration(labelText: l10n.filterByEmployee),
             items: [
               DropdownMenuItem<String?>(
@@ -150,7 +182,22 @@ class AdminAttendanceTab extends ConsumerWidget {
                                 ),
                             ],
                           ),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: l10n.manualCorrectionTitle,
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => _openEditForItem(
+                                  context,
+                                  ref,
+                                  item.id,
+                                  l10n,
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
                         ),
                       );
                     },
@@ -180,6 +227,29 @@ class AdminAttendanceTab extends ConsumerWidget {
       page: 1,
       l10n: l10n,
     );
+  }
+
+  Future<void> _openEditForItem(
+    BuildContext context,
+    WidgetRef ref,
+    String attendanceId,
+    AppLocalizations l10n,
+  ) async {
+    final repo = ref.read(adminRepositoryProvider);
+    try {
+      final detail = await repo.getAttendanceDetail(attendanceId);
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _ManualAttendanceDialog(existing: detail),
+      );
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.localizedMessage(l10n))),
+        );
+      }
+    }
   }
 
   Future<void> _openAttendanceDetail(
@@ -249,7 +319,10 @@ class AdminAttendanceTab extends ConsumerWidget {
               FilledButton.icon(
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  _openManualCorrectionDialog(context, ref, detail, l10n);
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => _ManualAttendanceDialog(existing: detail),
+                  );
                 },
                 icon: const Icon(Icons.edit_calendar_outlined),
                 label: Text(l10n.manualCorrectionTitle),
@@ -260,160 +333,300 @@ class AdminAttendanceTab extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _openManualCorrectionDialog(
-    BuildContext context,
-    WidgetRef ref,
-    AttendanceDetail detail,
-    AppLocalizations l10n,
-  ) async {
-    final formKey = GlobalKey<FormState>();
-    final reasonCtrl = TextEditingController();
-    var checkInLocal = detail.checkInUtc?.toLocal();
-    var checkOutLocal = detail.checkOutUtc?.toLocal();
-    final workDate = DateTime.parse(detail.workDate);
+class _ManualAttendanceDialog extends ConsumerStatefulWidget {
+  final AttendanceDetail? existing;
+  final List<EmployeeListItem> employees;
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(l10n.manualCorrectionTitle),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  const _ManualAttendanceDialog({
+    this.existing,
+    this.employees = const [],
+  });
+
+  @override
+  ConsumerState<_ManualAttendanceDialog> createState() =>
+      _ManualAttendanceDialogState();
+}
+
+class _ManualAttendanceDialogState
+    extends ConsumerState<_ManualAttendanceDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _reasonCtrl = TextEditingController();
+
+  String? _selectedEmployeeId;
+  late DateTime _workDate;
+  DateTime? _checkInLocal;
+  DateTime? _checkOutLocal;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    if (existing != null) {
+      _selectedEmployeeId = existing.userId;
+      _workDate = DateTime.parse(existing.workDate);
+      _checkInLocal = existing.checkInUtc?.toLocal();
+      _checkOutLocal = existing.checkOutUtc?.toLocal();
+    } else {
+      _selectedEmployeeId =
+          widget.employees.isNotEmpty ? widget.employees.first.id : null;
+      final now = DateTime.now();
+      _workDate = DateTime(now.year, now.month, now.day);
+      _checkInLocal = DateTime(now.year, now.month, now.day, 9, 0);
+      _checkOutLocal = DateTime(now.year, now.month, now.day, 17, 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isEdit = widget.existing != null;
+    final dateFmt = DateFormat('yyyy-MM-dd');
+
+    return AlertDialog(
+      title: Text(
+        isEdit ? l10n.manualCorrectionTitle : l10n.addOrCorrectAttendanceButton,
+      ),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!isEdit) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedEmployeeId,
+                  decoration: InputDecoration(labelText: l10n.selectEmployeeLabel),
+                  items: widget.employees
+                      .map(
+                        (e) => DropdownMenuItem(
+                          value: e.id,
+                          child: Text(e.fullName),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setState(() => _selectedEmployeeId = v),
+                  validator: (v) =>
+                      (v == null || v.isEmpty) ? l10n.validationRequired : null,
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _workDate,
+                      firstDate: DateTime(2024, 1, 1),
+                      lastDate: DateTime.now(),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _workDate = picked;
+                        if (_checkInLocal != null) {
+                          _checkInLocal = DateTime(
+                            picked.year,
+                            picked.month,
+                            picked.day,
+                            _checkInLocal!.hour,
+                            _checkInLocal!.minute,
+                          );
+                        }
+                        if (_checkOutLocal != null) {
+                          _checkOutLocal = DateTime(
+                            picked.year,
+                            picked.month,
+                            picked.day,
+                            _checkOutLocal!.hour,
+                            _checkOutLocal!.minute,
+                          );
+                        }
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.calendar_today, size: 18),
+                  label: Text('${l10n.permissionDateLabel}: ${dateFmt.format(_workDate)}'),
+                ),
+                const SizedBox(height: 10),
+              ] else ...[
+                Text(
+                  '${widget.existing!.employeeName} (${widget.existing!.workDate})',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final t = await showTimePicker(
-                        context: ctx,
-                        initialTime: TimeOfDay.fromDateTime(
-                          checkInLocal ??
-                              DateTime(
-                                workDate.year,
-                                workDate.month,
-                                workDate.day,
-                                9,
-                                0,
-                              ),
-                        ),
-                      );
-                      if (t != null) {
-                        setLocal(() {
-                          checkInLocal = DateTime(
-                            workDate.year,
-                            workDate.month,
-                            workDate.day,
-                            t.hour,
-                            t.minute,
-                          );
-                        });
-                      }
-                    },
-                    icon: const Icon(Icons.login),
-                    label: Text(
-                      checkInLocal != null
-                          ? '${l10n.checkedInLabel}: ${DateFormat.Hm().format(checkInLocal!)}'
-                          : l10n.pickCheckInTime,
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final t = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay.fromDateTime(
+                            _checkInLocal ??
+                                DateTime(
+                                  _workDate.year,
+                                  _workDate.month,
+                                  _workDate.day,
+                                  9,
+                                  0,
+                                ),
+                          ),
+                        );
+                        if (t != null && mounted) {
+                          setState(() {
+                            _checkInLocal = DateTime(
+                              _workDate.year,
+                              _workDate.month,
+                              _workDate.day,
+                              t.hour,
+                              t.minute,
+                            );
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.login, size: 18),
+                      label: Text(
+                        _checkInLocal != null
+                            ? '${l10n.checkedInLabel}: ${DateFormat.Hm().format(_checkInLocal!)}'
+                            : l10n.pickCheckInTime,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final t = await showTimePicker(
-                        context: ctx,
-                        initialTime: TimeOfDay.fromDateTime(
-                          checkOutLocal ??
-                              DateTime(
-                                workDate.year,
-                                workDate.month,
-                                workDate.day,
-                                17,
-                                0,
-                              ),
-                        ),
-                      );
-                      if (t != null) {
-                        setLocal(() {
-                          checkOutLocal = DateTime(
-                            workDate.year,
-                            workDate.month,
-                            workDate.day,
-                            t.hour,
-                            t.minute,
-                          );
-                        });
-                      }
-                    },
-                    icon: const Icon(Icons.logout),
-                    label: Text(
-                      checkOutLocal != null
-                          ? '${l10n.checkedOutLabel}: ${DateFormat.Hm().format(checkOutLocal!)}'
-                          : l10n.pickCheckOutTime,
+                  if (_checkInLocal != null)
+                    IconButton(
+                      tooltip: l10n.clearTimeLabel,
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () => setState(() {
+                        _checkInLocal = null;
+                        _checkOutLocal = null;
+                      }),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: reasonCtrl,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: l10n.manualEditReasonLabel,
-                    ),
-                    validator: (v) {
-                      if (v == null || v.trim().length < 5) {
-                        return l10n.manualEditReasonMin;
-                      }
-                      return null;
-                    },
-                  ),
                 ],
               ),
-            ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final t = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay.fromDateTime(
+                            _checkOutLocal ??
+                                DateTime(
+                                  _workDate.year,
+                                  _workDate.month,
+                                  _workDate.day,
+                                  17,
+                                  0,
+                                ),
+                          ),
+                        );
+                        if (t != null && mounted) {
+                          setState(() {
+                            _checkOutLocal = DateTime(
+                              _workDate.year,
+                              _workDate.month,
+                              _workDate.day,
+                              t.hour,
+                              t.minute,
+                            );
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.logout, size: 18),
+                      label: Text(
+                        _checkOutLocal != null
+                            ? '${l10n.checkedOutLabel}: ${DateFormat.Hm().format(_checkOutLocal!)}'
+                            : l10n.pickCheckOutTime,
+                      ),
+                    ),
+                  ),
+                  if (_checkOutLocal != null)
+                    IconButton(
+                      tooltip: l10n.clearTimeLabel,
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () => setState(() => _checkOutLocal = null),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _reasonCtrl,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: l10n.manualEditReasonLabel,
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().length < 5) {
+                    return l10n.manualEditReasonMin;
+                  }
+                  return null;
+                },
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(l10n.cancelLabel),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                try {
-                  await ref
-                      .read(adminRepositoryProvider)
-                      .manualEditAttendance(
-                        detail.id,
-                        checkInUtc: checkInLocal?.toUtc(),
-                        checkOutUtc: checkOutLocal?.toUtc(),
-                        reason: reasonCtrl.text,
-                      );
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                  await ref
-                      .read(adminControllerProvider.notifier)
-                      .refreshAttendance(page: 1, l10n: l10n);
-                  await ref
-                      .read(adminControllerProvider.notifier)
-                      .refreshDashboard(l10n);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.actionSuccessMsg)),
-                    );
-                  }
-                } on ApiException catch (e) {
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(e.localizedMessage(l10n))),
-                    );
-                  }
-                }
-              },
-              child: Text(l10n.saveButton),
-            ),
-          ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: Text(l10n.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : () => _submit(l10n, isEdit),
+          child: Text(l10n.saveButton),
+        ),
+      ],
     );
+  }
+
+  Future<void> _submit(AppLocalizations l10n, bool isEdit) async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      final repo = ref.read(adminRepositoryProvider);
+      if (isEdit) {
+        await repo.manualEditAttendance(
+          widget.existing!.id,
+          checkInUtc: _checkInLocal?.toUtc(),
+          checkOutUtc: _checkOutLocal?.toUtc(),
+          reason: _reasonCtrl.text,
+        );
+      } else {
+        await repo.manualUpsertAttendance(
+          userId: _selectedEmployeeId!,
+          workDate: DateFormat('yyyy-MM-dd').format(_workDate),
+          checkInUtc: _checkInLocal?.toUtc(),
+          checkOutUtc: _checkOutLocal?.toUtc(),
+          reason: _reasonCtrl.text,
+        );
+      }
+
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.of(context).pop();
+        await ref
+            .read(adminControllerProvider.notifier)
+            .refreshAttendance(page: 1, l10n: l10n);
+        await ref.read(adminControllerProvider.notifier).refreshDashboard(l10n);
+        messenger.showSnackBar(SnackBar(content: Text(l10n.actionSuccessMsg)));
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.localizedMessage(l10n))),
+        );
+      }
+    }
   }
 }

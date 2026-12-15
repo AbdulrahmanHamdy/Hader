@@ -170,6 +170,16 @@ public sealed class AdminController : ControllerBase
         return Ok(await _adminService.ManualEditAttendanceAsync(User.GetUserId(), id, request, ClientIp(), ct));
     }
 
+    [HttpPost("attendance/manual")]
+    public async Task<ActionResult<AttendanceDetailDto>> ManualUpsertAttendance(
+        [FromBody] ManualUpsertAttendanceRequest request,
+        [FromServices] IValidator<ManualUpsertAttendanceRequest> validator,
+        CancellationToken ct)
+    {
+        await validator.ValidateAndThrowAsync(request, ct);
+        return Ok(await _adminService.ManualUpsertAttendanceAsync(User.GetUserId(), request, ClientIp(), ct));
+    }
+
     [HttpGet("reports/monthly")]
     public async Task<ActionResult<IReadOnlyList<EmployeeMonthlyReportDto>>> GetMonthlyReport(
         [FromQuery] int year,
