@@ -6,6 +6,7 @@ import 'package:hader_mobile/core/network/api_exception.dart';
 import 'package:hader_mobile/core/security/biometric_crypto_service.dart';
 import 'package:hader_mobile/core/security/secure_storage_service.dart';
 import 'package:hader_mobile/core/settings/app_preferences_provider.dart';
+import 'package:hader_mobile/features/auth/data/auth_models.dart';
 import 'package:hader_mobile/features/auth/presentation/screens/biometric_blocked_screen.dart';
 import 'package:hader_mobile/features/auth/presentation/screens/change_password_screen.dart';
 import 'package:hader_mobile/features/auth/presentation/screens/login_screen.dart';
@@ -117,6 +118,28 @@ void main() {
     const ex = ApiException(errorCode: 'OUTSIDE_GEOFENCE', message: 'Outside');
     expect(ex.localizedMessage(ar), ar.errOutsideGeofence);
     expect(ex.localizedMessage(en), en.errOutsideGeofence);
+
+    const suspended = ApiException(errorCode: 'COMPANY_SUSPENDED', message: 'Suspended');
+    expect(suspended.localizedMessage(ar), ar.errCompanySuspended);
+    expect(suspended.localizedMessage(en), en.errCompanySuspended);
+
+    const webOnly = ApiException(errorCode: 'WEB_ONLY_ROLE', message: 'Web only');
+    expect(webOnly.localizedMessage(ar), ar.errWebOnlyRole);
+    expect(webOnly.localizedMessage(en), en.errWebOnlyRole);
+
+    final profile = UserProfile.fromJson({
+      'id': 'u1',
+      'fullName': 'Omar Ali',
+      'email': 'omar@delta.test',
+      'role': 'Admin',
+      'deviceId': 'd1',
+      'companyId': 'c1',
+      'companyName': 'Delta Tech',
+      'adminTier': 'Primary',
+    });
+    expect(profile.companyId, 'c1');
+    expect(profile.companyName, 'Delta Tech');
+    expect(profile.adminTier, 'Primary');
   });
 
   testWidgets('LoginScreen defaults to Arabic RTL and validates empty fields',

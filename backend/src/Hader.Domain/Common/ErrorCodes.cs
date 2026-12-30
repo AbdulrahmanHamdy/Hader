@@ -41,5 +41,13 @@ public static class ErrorCodes
     public const string ConcurrencyConflict = "CONCURRENCY_CONFLICT";
     public const string CorrectionWindowExpired = "CORRECTION_WINDOW_EXPIRED";
     public const string PendingCorrectionExists = "PENDING_CORRECTION_EXISTS";
+    public const string CompanySuspended = "COMPANY_SUSPENDED";
+    public const string CompanyDeactivated = "COMPANY_DEACTIVATED";
+    public const string CompanyPending = "COMPANY_PENDING";
+    public const string WebOnlyRole = "WEB_ONLY_ROLE";
+    public const string MobileOnlyRole = "MOBILE_ONLY_ROLE";
+    public const string AdminLimitReached = "ADMIN_LIMIT_REACHED";
+    public const string DuplicateRegistrationRequest = "DUPLICATE_REGISTRATION_REQUEST";
+    public const string EmailAlreadyInUse = "EMAIL_ALREADY_IN_USE";
     public const string InternalError = "INTERNAL_ERROR";
 }

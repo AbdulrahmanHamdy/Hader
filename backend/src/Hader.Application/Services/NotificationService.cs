@@ -12,23 +12,27 @@ namespace Hader.Application.Services;
 public sealed class NotificationService
 {
     private readonly IHaderDbContext _db;
+    private readonly ITenantContext _tenant;
     private readonly IDateTimeProvider _clock;
     private readonly IPushNotificationSender _pushSender;
     private readonly ILogger<NotificationService> _logger;
 
     public NotificationService(
         IHaderDbContext db,
+        ITenantContext tenant,
         IDateTimeProvider clock,
         IPushNotificationSender pushSender,
         ILogger<NotificationService> logger)
     {
         _db = db;
+        _tenant = tenant;
         _clock = clock;
         _pushSender = pushSender;
         _logger = logger;
     }
 
     public async Task NotifyAdminsAsync(
+        Guid companyId,
         NotificationType type,
         string title,
         string body,
@@ -38,7 +42,7 @@ public sealed class NotificationService
     {
         var adminIds = await _db.Users
             .AsNoTracking()
-            .Where(u => u.IsActive && u.Role == UserRole.Admin)
+            .Where(u => u.CompanyId == companyId && u.IsActive && u.Role == UserRole.Admin)
             .Select(u => u.Id)
             .ToListAsync(ct);
 
@@ -47,10 +51,11 @@ public sealed class NotificationService
             return;
         }
 
-        await NotifyUsersInternalAsync(adminIds, type, title, body, referenceType, referenceId, ct);
+        await NotifyUsersInternalAsync(companyId, adminIds, type, title, body, referenceType, referenceId, ct);
     }
 
     public async Task NotifyUserAsync(
+        Guid? companyId,
         Guid userId,
         NotificationType type,
         string title,
@@ -59,10 +64,11 @@ public sealed class NotificationService
         Guid? referenceId,
         CancellationToken ct = default)
     {
-        await NotifyUsersInternalAsync([userId], type, title, body, referenceType, referenceId, ct);
+        await NotifyUsersInternalAsync(companyId, [userId], type, title, body, referenceType, referenceId, ct);
     }
 
     public async Task NotifyAllActiveEmployeesAsync(
+        Guid companyId,
         NotificationType type,
         string title,
         string body,
@@ -72,7 +78,7 @@ public sealed class NotificationService
     {
         var employeeIds = await _db.Users
             .AsNoTracking()
-            .Where(u => u.IsActive && u.Role == UserRole.Employee)
+            .Where(u => u.CompanyId == companyId && u.IsActive && u.Role == UserRole.Employee)
             .Select(u => u.Id)
             .ToListAsync(ct);
 
@@ -81,7 +87,7 @@ public sealed class NotificationService
             return;
         }
 
-        await NotifyUsersInternalAsync(employeeIds, type, title, body, referenceType, referenceId, ct);
+        await NotifyUsersInternalAsync(companyId, employeeIds, type, title, body, referenceType, referenceId, ct);
     }
 
     public async Task<NotificationsPageDto> GetMyNotificationsAsync(
@@ -167,9 +173,10 @@ public sealed class NotificationService
         RegisterPushTokenRequest request,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var activeDeviceExists = await _db.Devices
             .AsNoTracking()
-            .AnyAsync(d => d.Id == deviceId && d.UserId == userId && d.IsActive, ct);
+            .AnyAsync(d => d.CompanyId == companyId && d.Id == deviceId && d.UserId == userId && d.IsActive, ct);
 
         if (!activeDeviceExists)
         {
@@ -188,13 +195,14 @@ public sealed class NotificationService
         }
 
         var existing = await _db.PushTokens
-            .FirstOrDefaultAsync(t => t.UserId == userId && t.DeviceId == deviceId, ct);
+            .FirstOrDefaultAsync(t => t.CompanyId == companyId && t.UserId == userId && t.DeviceId == deviceId, ct);
 
         if (existing is null)
         {
             _db.PushTokens.Add(new PushToken
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 UserId = userId,
                 DeviceId = deviceId,
                 Token = trimmedToken,
@@ -214,7 +222,8 @@ public sealed class NotificationService
 
     public async Task<ReminderScheduleDto> GetReminderScheduleAsync(Guid userId, CancellationToken ct)
     {
-        var settings = await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct)
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct)
             ?? throw AppException.NotFound("Company settings have not been initialized.");
 
         var today = AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId);
@@ -222,7 +231,7 @@ public sealed class NotificationService
 
         var holidayDates = await _db.Holidays
             .AsNoTracking()
-            .Where(h => h.Date >= today && h.Date <= windowEnd)
+            .Where(h => h.CompanyId == companyId && h.Date >= today && h.Date <= windowEnd)
             .OrderBy(h => h.Date)
             .Select(h => h.Date)
             .Distinct()
@@ -231,6 +240,7 @@ public sealed class NotificationService
         var approvedLeaves = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 r.UserId == userId &&
                 r.Status == RequestStatus.Approved &&
                 (r.Type == LeaveType.AnnualLeave || r.Type == LeaveType.SickLeave || r.Type == LeaveType.UnpaidLeave) &&
@@ -260,6 +270,7 @@ public sealed class NotificationService
     }
 
     private async Task NotifyUsersInternalAsync(
+        Guid? companyId,
         IReadOnlyCollection<Guid> userIds,
         NotificationType type,
         string title,
@@ -273,6 +284,7 @@ public sealed class NotificationService
         var notifications = distinctUsers.Select(uid => new Notification
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             UserId = uid,
             Type = type,
             Title = title,

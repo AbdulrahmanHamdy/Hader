@@ -12,6 +12,7 @@ namespace Hader.Application.Services;
 public sealed class AttendanceService
 {
     private readonly IHaderDbContext _db;
+    private readonly ITenantContext _tenant;
     private readonly IDateTimeProvider _clock;
     private readonly AuthService _authService;
     private readonly IEnumerable<IPresenceVerifier> _presenceVerifiers;
@@ -19,12 +20,14 @@ public sealed class AttendanceService
 
     public AttendanceService(
         IHaderDbContext db,
+        ITenantContext tenant,
         IDateTimeProvider clock,
         AuthService authService,
         IEnumerable<IPresenceVerifier> presenceVerifiers,
         IAuditLogger audit)
     {
         _db = db;
+        _tenant = tenant;
         _clock = clock;
         _authService = authService;
         _presenceVerifiers = presenceVerifiers;
@@ -33,16 +36,18 @@ public sealed class AttendanceService
 
     public async Task<AttendanceStatusDto> GetStatusAsync(Guid userId, CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var settings = await GetSettingsRequiredAsync(ct);
+        var settings = await GetSettingsRequiredAsync(companyId, ct);
         var workDate = AttendanceTimeCalculator.GetWorkDate(now, settings.TimeZoneId);
 
-        var holiday = await _db.Holidays.AsNoTracking().FirstOrDefaultAsync(h => h.Date == workDate, ct);
+        var holiday = await _db.Holidays.AsNoTracking()
+            .FirstOrDefaultAsync(h => h.CompanyId == companyId && h.Date == workDate, ct);
         var isWeekend = settings.GetWeekendDaySet().Contains(workDate.DayOfWeek);
 
         var today = await _db.Attendances
             .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.UserId == userId && a.WorkDate == workDate, ct);
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.UserId == userId && a.WorkDate == workDate, ct);
 
         return new AttendanceStatusDto(
             now,
@@ -71,6 +76,7 @@ public sealed class AttendanceService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         await _authService.VerifyAndConsumeAttendanceChallengeAsync(
             userId,
             deviceId,
@@ -81,12 +87,12 @@ public sealed class AttendanceService
             ct);
 
         var now = _clock.UtcNow;
-        var settings = await GetSettingsRequiredAsync(ct);
+        var settings = await GetSettingsRequiredAsync(companyId, ct);
         var distance = await VerifyPresenceAsync(request, settings, ct);
 
         var workDate = AttendanceTimeCalculator.GetWorkDate(now, settings.TimeZoneId);
         var existing = await _db.Attendances
-            .FirstOrDefaultAsync(a => a.UserId == userId && a.WorkDate == workDate, ct);
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.UserId == userId && a.WorkDate == workDate, ct);
 
         if (existing is not null && existing.CheckInUtc.HasValue)
         {
@@ -96,6 +102,7 @@ public sealed class AttendanceService
         var approvedLatePermMinutes = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 r.UserId == userId &&
                 r.Type == LeaveType.LateArrivalPermission &&
                 r.Status == RequestStatus.Approved &&
@@ -109,6 +116,7 @@ public sealed class AttendanceService
             existing = new Attendance
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 UserId = userId,
                 WorkDate = workDate
             };
@@ -139,7 +147,8 @@ public sealed class AttendanceService
             null,
             new { workDate, distance, lateMinutes },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapToDto(existing, workDate);
     }
@@ -151,6 +160,7 @@ public sealed class AttendanceService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         await _authService.VerifyAndConsumeAttendanceChallengeAsync(
             userId,
             deviceId,
@@ -161,12 +171,12 @@ public sealed class AttendanceService
             ct);
 
         var now = _clock.UtcNow;
-        var settings = await GetSettingsRequiredAsync(ct);
+        var settings = await GetSettingsRequiredAsync(companyId, ct);
         var distance = await VerifyPresenceAsync(request, settings, ct);
 
         var workDate = AttendanceTimeCalculator.GetWorkDate(now, settings.TimeZoneId);
         var attendance = await _db.Attendances
-            .FirstOrDefaultAsync(a => a.UserId == userId && a.WorkDate == workDate, ct);
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.UserId == userId && a.WorkDate == workDate, ct);
 
         if (attendance is null || !attendance.CheckInUtc.HasValue)
         {
@@ -195,7 +205,8 @@ public sealed class AttendanceService
             null,
             new { workDate, distance, attendance.WorkedMinutes },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapToDto(attendance, workDate);
     }
@@ -208,13 +219,14 @@ public sealed class AttendanceService
         int pageSize,
         CancellationToken ct)
     {
-        var settings = await GetSettingsRequiredAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsRequiredAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId);
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var query = _db.Attendances
             .AsNoTracking()
-            .Where(a => a.UserId == userId);
+            .Where(a => a.CompanyId == companyId && a.UserId == userId);
 
         if (from.HasValue)
         {
@@ -247,7 +259,8 @@ public sealed class AttendanceService
             throw AppException.BadRequest(ErrorCodes.ValidationError, "Invalid year or month.");
         }
 
-        var settings = await GetSettingsRequiredAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsRequiredAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId);
 
         var monthStart = new DateOnly(year, month, 1);
@@ -256,7 +269,7 @@ public sealed class AttendanceService
 
         var holidayDates = (await _db.Holidays
             .AsNoTracking()
-            .Where(h => h.Date >= monthStart && h.Date <= monthEnd)
+            .Where(h => h.CompanyId == companyId && h.Date >= monthStart && h.Date <= monthEnd)
             .Select(h => h.Date)
             .ToListAsync(ct))
             .ToHashSet();
@@ -270,12 +283,13 @@ public sealed class AttendanceService
 
         var records = await _db.Attendances
             .AsNoTracking()
-            .Where(a => a.UserId == userId && a.WorkDate >= monthStart && a.WorkDate <= monthEnd)
+            .Where(a => a.CompanyId == companyId && a.UserId == userId && a.WorkDate >= monthStart && a.WorkDate <= monthEnd)
             .ToListAsync(ct);
 
         var approvedLeaves = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 r.UserId == userId &&
                 r.Status == RequestStatus.Approved &&
                 (r.Type == LeaveType.AnnualLeave || r.Type == LeaveType.SickLeave || r.Type == LeaveType.UnpaidLeave) &&
@@ -337,9 +351,9 @@ public sealed class AttendanceService
         return distance;
     }
 
-    private async Task<CompanySettings> GetSettingsRequiredAsync(CancellationToken ct)
+    private async Task<CompanySettings> GetSettingsRequiredAsync(Guid companyId, CancellationToken ct)
     {
-        return await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct)
+        return await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct)
             ?? throw AppException.NotFound("Company settings have not been initialized.");
     }
 

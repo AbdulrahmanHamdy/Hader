@@ -20,6 +20,8 @@ public static class DependencyInjection
         services.AddScoped<NotificationService>();
         services.AddScoped<AnnouncementService>();
         services.AddScoped<PayrollService>();
+        services.AddScoped<CompanyOnboardingService>();
+        services.AddScoped<PlatformService>();
         return services;
     }
 }

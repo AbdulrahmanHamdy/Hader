@@ -18,6 +18,7 @@ public interface IPasswordService
 public interface IJwtTokenService
 {
     (string Token, DateTime ExpiresAtUtc) CreateAccessToken(User user, Guid deviceId);
+    (string Token, DateTime ExpiresAtUtc) CreateWebAccessToken(User user, Guid webSessionId);
     (string Token, DateTime ExpiresAtUtc) CreateOnboardingToken(User user, string scope);
     string GenerateSecureRandomToken(int byteLength = 32);
     string HashToken(string rawValue);
@@ -38,7 +39,8 @@ public interface IAuditLogger
         object? oldValue,
         object? newValue,
         string? ipAddress,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        Guid? companyId = null);
 }
 
 public interface IExcelExportService
@@ -59,7 +61,9 @@ public interface IExcelExportService
 public interface IRevocationCache
 {
     void InvalidateUser(Guid userId);
+    void InvalidateCompany(Guid companyId);
     Task<bool> IsSessionActiveAsync(Guid userId, Guid deviceId, CancellationToken cancellationToken = default);
+    Task<bool> IsWebSessionActiveAsync(Guid userId, Guid webSessionId, CancellationToken cancellationToken = default);
 }
 
 public sealed record StoredFileMetadata(
@@ -91,9 +95,24 @@ public interface IPushNotificationSender
         CancellationToken cancellationToken = default);
 }
 
+public interface IEmailSender
+{
+    Task<bool> SendAsync(
+        string toEmail,
+        string subject,
+        string plainTextBody,
+        CancellationToken cancellationToken = default);
+}
+
 public static class TokenScopes
 {
     public const string Access = "access";
     public const string OnboardingChangePassword = "onboarding:change_password";
     public const string OnboardingRegisterDevice = "onboarding:register_device";
+}
+
+public static class SessionTypes
+{
+    public const string Mobile = "mobile";
+    public const string Web = "web";
 }

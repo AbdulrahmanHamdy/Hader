@@ -3,7 +3,35 @@ namespace Hader.Domain.Enums;
 public enum UserRole
 {
     Employee = 1,
-    Admin = 2
+    Admin = 2,
+    PlatformSuperAdmin = 3
+}
+
+public enum CompanyStatus
+{
+    Pending = 1,
+    Active = 2,
+    Suspended = 3,
+    Deactivated = 4
+}
+
+public enum AdminTier
+{
+    Primary = 1,
+    Secondary = 2
+}
+
+public enum SessionType
+{
+    Mobile = 1,
+    Web = 2
+}
+
+public enum RegistrationRequestStatus
+{
+    Pending = 1,
+    Approved = 2,
+    Rejected = 3
 }
 
 public enum DevicePlatform

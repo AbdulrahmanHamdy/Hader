@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hader_mobile/features/announcements/presentation/announcement_controller.dart';
+import 'package:hader_mobile/features/auth/presentation/auth_controller.dart';
 import 'package:hader_mobile/features/auth/presentation/widgets/app_controls_bar.dart';
 import 'package:hader_mobile/features/employee/presentation/employee_controller.dart';
 import 'package:hader_mobile/features/employee/presentation/tabs/employee_account_tab.dart';
@@ -45,6 +46,7 @@ class _EmployeeShellScreenState extends ConsumerState<EmployeeShellScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final companyName = ref.watch(authControllerProvider).user?.companyName;
     final unreadAnnouncements = ref.watch(
       announcementControllerProvider.select((s) => s.unreadCount),
     );
@@ -58,7 +60,20 @@ class _EmployeeShellScreenState extends ConsumerState<EmployeeShellScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.employeeHomeTitle),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.employeeHomeTitle),
+            if (companyName != null && companyName.isNotEmpty)
+              Text(
+                companyName,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+              ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: l10n.announcementsTitle,

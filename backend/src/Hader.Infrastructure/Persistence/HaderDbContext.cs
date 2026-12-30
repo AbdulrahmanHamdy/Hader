@@ -10,8 +10,11 @@ public sealed class HaderDbContext : DbContext, IHaderDbContext
     {
     }
 
+    public DbSet<Company> Companies => Set<Company>();
+    public DbSet<CompanyRegistrationRequest> CompanyRegistrationRequests => Set<CompanyRegistrationRequest>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Device> Devices => Set<Device>();
+    public DbSet<WebSession> WebSessions => Set<WebSession>();
     public DbSet<AuthChallenge> AuthChallenges => Set<AuthChallenge>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
@@ -72,5 +75,22 @@ public sealed class HaderDbContext : DbContext, IHaderDbContext
                 cancellationToken);
 
         return affected == 1;
+    }
+
+    public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is not null)
+        {
+            await action(cancellationToken);
+            return;
+        }
+
+        var strategy = Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await Database.BeginTransactionAsync(cancellationToken);
+            await action(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+        });
     }
 }

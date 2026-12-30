@@ -3,6 +3,8 @@ namespace Hader.Domain.Entities;
 public sealed class Attendance
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
     public DateOnly WorkDate { get; set; }
@@ -32,6 +34,8 @@ public sealed class Attendance
 public sealed class AuditLog
 {
     public Guid Id { get; set; }
+    public Guid? CompanyId { get; set; }
+    public Company? Company { get; set; }
     public Guid? ActorId { get; set; }
     public User? Actor { get; set; }
     public string Action { get; set; } = string.Empty;

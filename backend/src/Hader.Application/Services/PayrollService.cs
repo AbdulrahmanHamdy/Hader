@@ -18,17 +18,20 @@ public sealed class PayrollService
     };
 
     private readonly IHaderDbContext _db;
+    private readonly ITenantContext _tenant;
     private readonly IDateTimeProvider _clock;
     private readonly IAuditLogger _audit;
     private readonly IExcelExportService _excel;
 
     public PayrollService(
         IHaderDbContext db,
+        ITenantContext tenant,
         IDateTimeProvider clock,
         IAuditLogger audit,
         IExcelExportService excel)
     {
         _db = db;
+        _tenant = tenant;
         _clock = clock;
         _audit = audit;
         _excel = excel;
@@ -36,7 +39,8 @@ public sealed class PayrollService
 
     public async Task<PayrollRuleDto> GetRulesAsync(CancellationToken ct)
     {
-        var rule = await GetOrCreateRuleEntityAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var rule = await GetOrCreateRuleEntityAsync(companyId, ct);
         return MapRule(rule);
     }
 
@@ -46,8 +50,9 @@ public sealed class PayrollService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var rule = await GetOrCreateRuleEntityAsync(ct);
+        var rule = await GetOrCreateRuleEntityAsync(companyId, ct);
 
         var oldSnapshot = new
         {
@@ -77,7 +82,7 @@ public sealed class PayrollService
             adminId,
             "PAYROLL_RULES_UPDATED",
             "PayrollRule",
-            "1",
+            rule.Id.ToString(),
             oldSnapshot,
             new
             {
@@ -91,7 +96,8 @@ public sealed class PayrollService
                 rule.OvertimeRateMultiplier
             },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapRule(rule);
     }
@@ -101,11 +107,12 @@ public sealed class PayrollService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var query = _db.Users
             .AsNoTracking()
-            .Where(u => u.Role == UserRole.Employee)
+            .Where(u => u.CompanyId == companyId && u.Role == UserRole.Employee)
             .OrderBy(u => u.FullName);
 
         var total = await query.CountAsync(ct);
@@ -117,7 +124,7 @@ public sealed class PayrollService
         var empIds = employees.Select(e => e.Id).ToList();
         var profiles = await _db.SalaryProfiles
             .AsNoTracking()
-            .Where(p => empIds.Contains(p.UserId))
+            .Where(p => p.CompanyId == companyId && empIds.Contains(p.UserId))
             .ToDictionaryAsync(p => p.UserId, ct);
 
         var items = employees.Select(e =>
@@ -144,13 +151,14 @@ public sealed class PayrollService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var employee = await _db.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId && u.Role == UserRole.Employee, ct)
+            .FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Id == userId && u.Role == UserRole.Employee, ct)
             ?? throw AppException.NotFound("Employee not found.");
 
-        var profile = await _db.SalaryProfiles.FirstOrDefaultAsync(p => p.UserId == userId, ct);
+        var profile = await _db.SalaryProfiles.FirstOrDefaultAsync(p => p.CompanyId == companyId && p.UserId == userId, ct);
         var currency = request.Currency.Trim().ToUpperInvariant();
         var oldMeta = profile is null ? null : new { profile.Currency, profile.EffectiveFrom };
 
@@ -159,6 +167,7 @@ public sealed class PayrollService
             profile = new SalaryProfile
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 UserId = userId,
                 BaseSalary = PayrollCalculator.RoundMoney(request.BaseSalary),
                 Currency = currency,
@@ -188,7 +197,8 @@ public sealed class PayrollService
             oldMeta,
             new { TargetUserId = userId, profile.Currency, profile.EffectiveFrom },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return new SalaryProfileDto(
             employee.Id,
@@ -204,11 +214,12 @@ public sealed class PayrollService
     public async Task<PayrollRunDto?> GetRunAsync(int year, int month, CancellationToken ct)
     {
         ValidateYearMonth(year, month);
+        var companyId = _tenant.RequireCompanyId();
         var run = await _db.PayrollRuns
             .AsNoTracking()
             .Include(r => r.Items)
             .ThenInclude(i => i.User)
-            .FirstOrDefaultAsync(r => r.Year == year && r.Month == month, ct);
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Year == year && r.Month == month, ct);
 
         return run is null ? null : MapRunDto(run);
     }
@@ -221,14 +232,15 @@ public sealed class PayrollService
         CancellationToken ct)
     {
         ValidateYearMonth(year, month);
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var settings = await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct)
+        var settings = await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct)
             ?? throw AppException.NotFound("Company settings have not been initialized.");
 
-        var rule = await GetOrCreateRuleEntityAsync(ct);
+        var rule = await GetOrCreateRuleEntityAsync(companyId, ct);
         var existingRun = await _db.PayrollRuns
             .Include(r => r.Items)
-            .FirstOrDefaultAsync(r => r.Year == year && r.Month == month, ct);
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Year == year && r.Month == month, ct);
 
         if (existingRun is not null && existingRun.Status == PayrollRunStatus.Locked)
         {
@@ -242,7 +254,7 @@ public sealed class PayrollService
 
         var holidayDates = (await _db.Holidays
             .AsNoTracking()
-            .Where(h => h.Date >= monthStart && h.Date <= monthEnd)
+            .Where(h => h.CompanyId == companyId && h.Date >= monthStart && h.Date <= monthEnd)
             .Select(h => h.Date)
             .ToListAsync(ct))
             .ToHashSet();
@@ -256,7 +268,7 @@ public sealed class PayrollService
 
         var employees = await _db.Users
             .AsNoTracking()
-            .Where(u => u.Role == UserRole.Employee && u.IsActive)
+            .Where(u => u.CompanyId == companyId && u.Role == UserRole.Employee && u.IsActive)
             .OrderBy(u => u.FullName)
             .ToListAsync(ct);
 
@@ -264,17 +276,18 @@ public sealed class PayrollService
 
         var salaries = await _db.SalaryProfiles
             .AsNoTracking()
-            .Where(s => empIds.Contains(s.UserId))
+            .Where(s => s.CompanyId == companyId && empIds.Contains(s.UserId))
             .ToDictionaryAsync(s => s.UserId, ct);
 
         var attendances = await _db.Attendances
             .AsNoTracking()
-            .Where(a => empIds.Contains(a.UserId) && a.WorkDate >= monthStart && a.WorkDate <= monthEnd)
+            .Where(a => a.CompanyId == companyId && empIds.Contains(a.UserId) && a.WorkDate >= monthStart && a.WorkDate <= monthEnd)
             .ToListAsync(ct);
 
         var approvedLeaves = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 empIds.Contains(r.UserId) &&
                 r.Status == RequestStatus.Approved &&
                 (r.Type == LeaveType.AnnualLeave || r.Type == LeaveType.SickLeave || r.Type == LeaveType.UnpaidLeave) &&
@@ -299,6 +312,7 @@ public sealed class PayrollService
             run = new PayrollRun
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 Year = year,
                 Month = month,
                 Status = PayrollRunStatus.Draft,
@@ -384,6 +398,7 @@ public sealed class PayrollService
             var item = new PayrollItem
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 PayrollRunId = run.Id,
                 UserId = emp.Id,
                 CurrencySnapshot = currency,
@@ -420,7 +435,8 @@ public sealed class PayrollService
             null,
             new { Year = year, Month = month, EmployeeCount = generatedItems.Count },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         var empLookup = employees.ToDictionary(e => e.Id);
         return MapRunDto(run, empLookup, generatedItems);
@@ -433,10 +449,11 @@ public sealed class PayrollService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var item = await _db.PayrollItems
             .Include(i => i.PayrollRun)
             .Include(i => i.User)
-            .FirstOrDefaultAsync(i => i.Id == itemId, ct)
+            .FirstOrDefaultAsync(i => i.CompanyId == companyId && i.Id == itemId, ct)
             ?? throw AppException.NotFound("Payroll item not found.");
 
         if (item.PayrollRun.Status == PayrollRunStatus.Locked)
@@ -476,7 +493,8 @@ public sealed class PayrollService
                 item.ManualAdjustmentReason
             },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapItemDto(item, item.PayrollRun);
     }
@@ -489,12 +507,13 @@ public sealed class PayrollService
         CancellationToken ct)
     {
         ValidateYearMonth(year, month);
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
 
         var run = await _db.PayrollRuns
             .Include(r => r.Items)
             .ThenInclude(i => i.User)
-            .FirstOrDefaultAsync(r => r.Year == year && r.Month == month, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Year == year && r.Month == month, ct)
             ?? throw AppException.NotFound("Payroll draft run not found for the requested month.");
 
         if (run.Status == PayrollRunStatus.Locked)
@@ -517,7 +536,8 @@ public sealed class PayrollService
             new { Status = PayrollRunStatus.Draft },
             new { Status = PayrollRunStatus.Locked, Year = year, Month = month, ItemCount = run.Items.Count },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapRunDto(run);
     }
@@ -527,10 +547,11 @@ public sealed class PayrollService
         int month,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var run = await GetRunAsync(year, month, ct)
             ?? throw AppException.NotFound("Payroll run not found for the requested month.");
 
-        var settings = await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
+        var settings = await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct);
         var companyName = settings?.CompanyName ?? "Hader";
         var bytes = _excel.ExportPayrollRun(year, month, companyName, run.Items);
         return (bytes, $"hader-payroll-{year}-{month:D2}.xlsx");
@@ -538,11 +559,12 @@ public sealed class PayrollService
 
     public async Task<IReadOnlyList<PayrollItemDto>> GetMyPayslipsAsync(Guid userId, CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var items = await _db.PayrollItems
             .AsNoTracking()
             .Include(i => i.PayrollRun)
             .Include(i => i.User)
-            .Where(i => i.UserId == userId && i.PayrollRun.Status == PayrollRunStatus.Locked)
+            .Where(i => i.CompanyId == companyId && i.UserId == userId && i.PayrollRun.Status == PayrollRunStatus.Locked)
             .OrderByDescending(i => i.PayrollRun.Year)
             .ThenByDescending(i => i.PayrollRun.Month)
             .ToListAsync(ct);
@@ -553,11 +575,13 @@ public sealed class PayrollService
     public async Task<PayrollItemDto> GetMyPayslipAsync(Guid userId, int year, int month, CancellationToken ct)
     {
         ValidateYearMonth(year, month);
+        var companyId = _tenant.RequireCompanyId();
         var item = await _db.PayrollItems
             .AsNoTracking()
             .Include(i => i.PayrollRun)
             .Include(i => i.User)
             .FirstOrDefaultAsync(i =>
+                i.CompanyId == companyId &&
                 i.UserId == userId &&
                 i.PayrollRun.Year == year &&
                 i.PayrollRun.Month == month &&
@@ -567,17 +591,19 @@ public sealed class PayrollService
         return MapItemDto(item, item.PayrollRun);
     }
 
-    private async Task<PayrollRule> GetOrCreateRuleEntityAsync(CancellationToken ct)
+    private async Task<PayrollRule> GetOrCreateRuleEntityAsync(Guid companyId, CancellationToken ct)
     {
-        var existing = await _db.PayrollRules.FirstOrDefaultAsync(r => r.Id == 1, ct);
+        var existing = await _db.PayrollRules.FirstOrDefaultAsync(r => r.CompanyId == companyId, ct);
         if (existing is not null)
         {
             return existing;
         }
 
+        var nextId = (await _db.PayrollRules.MaxAsync(r => (int?)r.Id, ct) ?? 0) + 1;
         var rule = new PayrollRule
         {
-            Id = 1,
+            Id = nextId,
+            CompanyId = companyId,
             DailyDivisor = 30.0000m,
             StandardDailyHours = 8.00m,
             LateDeductionMode = LateDeductionMode.PerMinuteProportional,

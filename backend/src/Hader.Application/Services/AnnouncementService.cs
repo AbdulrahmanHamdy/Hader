@@ -11,6 +11,7 @@ namespace Hader.Application.Services;
 public sealed class AnnouncementService
 {
     private readonly IHaderDbContext _db;
+    private readonly ITenantContext _tenant;
     private readonly IDateTimeProvider _clock;
     private readonly IPrivateFileStorage _files;
     private readonly IAuditLogger _audit;
@@ -18,12 +19,14 @@ public sealed class AnnouncementService
 
     public AnnouncementService(
         IHaderDbContext db,
+        ITenantContext tenant,
         IDateTimeProvider clock,
         IPrivateFileStorage files,
         IAuditLogger audit,
         NotificationService notifications)
     {
         _db = db;
+        _tenant = tenant;
         _clock = clock;
         _files = files;
         _audit = audit;
@@ -36,12 +39,13 @@ public sealed class AnnouncementService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var activeQuery = _db.Announcements
             .AsNoTracking()
-            .Where(a => a.ExpiresAtUtc == null || a.ExpiresAtUtc > now);
+            .Where(a => a.CompanyId == companyId && (a.ExpiresAtUtc == null || a.ExpiresAtUtc > now));
 
         var total = await activeQuery.CountAsync(ct);
 
@@ -59,7 +63,7 @@ public sealed class AnnouncementService
         var pageIds = items.Select(i => i.Id).ToList();
         var readsById = await _db.AnnouncementReads
             .AsNoTracking()
-            .Where(r => r.UserId == userId && pageIds.Contains(r.AnnouncementId))
+            .Where(r => r.CompanyId == companyId && r.UserId == userId && pageIds.Contains(r.AnnouncementId))
             .ToDictionaryAsync(r => r.AnnouncementId, r => r.ReadAtUtc, ct);
 
         var dtos = items.Select(a =>
@@ -83,11 +87,12 @@ public sealed class AnnouncementService
         Guid announcementId,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var entity = await _db.Announcements
             .AsNoTracking()
             .Include(a => a.CreatedBy)
-            .FirstOrDefaultAsync(a => a.Id == announcementId, ct)
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.Id == announcementId, ct)
             ?? throw AppException.NotFound("Announcement not found.");
 
         if (entity.ExpiresAtUtc.HasValue && entity.ExpiresAtUtc.Value <= now)
@@ -96,13 +101,14 @@ public sealed class AnnouncementService
         }
 
         var existingRead = await _db.AnnouncementReads
-            .FirstOrDefaultAsync(r => r.AnnouncementId == announcementId && r.UserId == userId, ct);
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.AnnouncementId == announcementId && r.UserId == userId, ct);
 
         if (existingRead is null)
         {
             existingRead = new AnnouncementRead
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 AnnouncementId = announcementId,
                 UserId = userId,
                 ReadAtUtc = now
@@ -117,7 +123,7 @@ public sealed class AnnouncementService
                 // Concurrent read on same announcement: load existing timestamp
                 var concurrent = await _db.AnnouncementReads
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(r => r.AnnouncementId == announcementId && r.UserId == userId, ct);
+                    .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.AnnouncementId == announcementId && r.UserId == userId, ct);
                 return MapDto(entity, now, isRead: true, readAtUtc: concurrent?.ReadAtUtc ?? now);
             }
         }
@@ -130,10 +136,11 @@ public sealed class AnnouncementService
         bool isAdmin,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var entity = await _db.Announcements
             .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == announcementId, ct)
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.Id == announcementId, ct)
             ?? throw AppException.NotFound("Announcement not found.");
 
         if (!isAdmin && entity.ExpiresAtUtc.HasValue && entity.ExpiresAtUtc.Value <= now)
@@ -158,13 +165,14 @@ public sealed class AnnouncementService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var query = _db.Announcements
             .AsNoTracking()
             .Include(a => a.CreatedBy)
-            .AsQueryable();
+            .Where(a => a.CompanyId == companyId);
 
         if (!includeExpired)
         {
@@ -197,8 +205,9 @@ public sealed class AnnouncementService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var admin = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == adminId, ct)
+        var admin = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Id == adminId, ct)
             ?? throw AppException.NotFound("Admin user not found.");
 
         DateTime? expiresUtc = request.ExpiresAtUtc.HasValue
@@ -219,6 +228,7 @@ public sealed class AnnouncementService
         var entity = new Announcement
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             Title = request.Title.Trim(),
             Body = request.Body.Trim(),
             IsPinned = request.IsPinned,
@@ -249,9 +259,11 @@ public sealed class AnnouncementService
             null,
             new { entity.Title, entity.IsPinned, entity.ExpiresAtUtc, HasImage = storedImage is not null },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         await _notifications.NotifyAllActiveEmployeesAsync(
+            companyId,
             NotificationType.AnnouncementPublished,
             "New Company Announcement",
             "A new announcement has been posted in Hader.",
@@ -272,10 +284,11 @@ public sealed class AnnouncementService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var entity = await _db.Announcements
             .Include(a => a.CreatedBy)
-            .FirstOrDefaultAsync(a => a.Id == id, ct)
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.Id == id, ct)
             ?? throw AppException.NotFound("Announcement not found.");
 
         DateTime? expiresUtc = request.ExpiresAtUtc.HasValue
@@ -344,7 +357,8 @@ public sealed class AnnouncementService
                 HasImage = !string.IsNullOrWhiteSpace(entity.AttachmentPath)
             },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapDto(entity, now, isRead: true, readAtUtc: null);
     }
@@ -355,8 +369,9 @@ public sealed class AnnouncementService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var entity = await _db.Announcements
-            .FirstOrDefaultAsync(a => a.Id == id, ct)
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.Id == id, ct)
             ?? throw AppException.NotFound("Announcement not found.");
 
         var imageToDelete = entity.AttachmentPath;
@@ -375,7 +390,8 @@ public sealed class AnnouncementService
             new { Title = titleSnapshot },
             null,
             ipAddress,
-            ct);
+            ct,
+            companyId);
     }
 
     private static AnnouncementDto MapDto(

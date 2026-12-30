@@ -12,6 +12,7 @@ namespace Hader.Application.Services;
 public sealed class AdminService
 {
     private readonly IHaderDbContext _db;
+    private readonly ITenantContext _tenant;
     private readonly IDateTimeProvider _clock;
     private readonly IPasswordService _passwords;
     private readonly IAuditLogger _audit;
@@ -20,6 +21,7 @@ public sealed class AdminService
 
     public AdminService(
         IHaderDbContext db,
+        ITenantContext tenant,
         IDateTimeProvider clock,
         IPasswordService passwords,
         IAuditLogger audit,
@@ -27,6 +29,7 @@ public sealed class AdminService
         IExcelExportService excel)
     {
         _db = db;
+        _tenant = tenant;
         _clock = clock;
         _passwords = passwords;
         _audit = audit;
@@ -36,27 +39,29 @@ public sealed class AdminService
 
     public async Task<DashboardDto> GetDashboardAsync(CancellationToken ct)
     {
-        var settings = await GetSettingsEntityAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsEntityAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId);
 
         var activeEmployees = await _db.Users
             .AsNoTracking()
-            .CountAsync(u => u.IsActive && u.Role == UserRole.Employee, ct);
+            .CountAsync(u => u.CompanyId == companyId && u.IsActive && u.Role == UserRole.Employee, ct);
 
         var todayAttendances = await _db.Attendances
             .AsNoTracking()
-            .Where(a => a.WorkDate == today && a.User.Role == UserRole.Employee && a.User.IsActive)
+            .Where(a => a.CompanyId == companyId && a.WorkDate == today && a.User.Role == UserRole.Employee && a.User.IsActive)
             .ToListAsync(ct);
 
         var presentCount = todayAttendances.Count(a => a.CheckInUtc.HasValue);
         var lateCount = todayAttendances.Count(a => a.LateMinutes > 0);
         var checkedOutCount = todayAttendances.Count(a => a.CheckOutUtc.HasValue);
 
-        var holidayToday = await _db.Holidays.AsNoTracking().AnyAsync(h => h.Date == today, ct);
+        var holidayToday = await _db.Holidays.AsNoTracking().AnyAsync(h => h.CompanyId == companyId && h.Date == today, ct);
         var isWeekend = settings.GetWeekendDaySet().Contains(today.DayOfWeek);
         var onApprovedLeaveToday = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 r.Status == RequestStatus.Approved &&
                 (r.Type == LeaveType.AnnualLeave || r.Type == LeaveType.SickLeave || r.Type == LeaveType.UnpaidLeave) &&
                 r.StartDate <= today &&
@@ -78,7 +83,7 @@ public sealed class AdminService
 
         var missingPrevious = await _db.Attendances
             .AsNoTracking()
-            .CountAsync(a => a.WorkDate < today && a.CheckInUtc != null && a.CheckOutUtc == null, ct);
+            .CountAsync(a => a.CompanyId == companyId && a.WorkDate < today && a.CheckInUtc != null && a.CheckOutUtc == null, ct);
 
         return new DashboardDto(today, activeEmployees, presentCount, lateCount, absentCount, checkedOutCount, missingPrevious);
     }
@@ -90,9 +95,12 @@ public sealed class AdminService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
 
-        var query = _db.Users.AsNoTracking().AsQueryable();
+        var query = _db.Users
+            .AsNoTracking()
+            .Where(u => u.CompanyId == companyId && u.Role == UserRole.Employee);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -131,10 +139,11 @@ public sealed class AdminService
 
     public async Task<EmployeeDetailDto> GetEmployeeByIdAsync(Guid id, CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var user = await _db.Users
             .AsNoTracking()
             .Include(u => u.Devices.Where(d => d.IsActive))
-            .FirstOrDefaultAsync(u => u.Id == id, ct)
+            .FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Role == UserRole.Employee && u.Id == id, ct)
             ?? throw AppException.NotFound("Employee not found.");
 
         return MapEmployeeDetail(user);
@@ -146,10 +155,16 @@ public sealed class AdminService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
+        if (request.Role != UserRole.Employee)
+        {
+            throw AppException.Forbidden(ErrorCodes.AdminLimitReached, "Company administrators can only create Employee accounts.");
+        }
+
         var now = _clock.UtcNow;
         var email = request.Email.Trim().ToLowerInvariant();
 
-        if (await _db.Users.AnyAsync(u => u.Email == email, ct))
+        if (await _db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email == email, ct))
         {
             throw AppException.Conflict(ErrorCodes.Conflict, "A user with this email already exists.");
         }
@@ -157,10 +172,11 @@ public sealed class AdminService
         var user = new User
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             FullName = request.FullName.Trim(),
             Email = email,
             Phone = request.Phone?.Trim(),
-            Role = request.Role,
+            Role = UserRole.Employee,
             JobTitle = request.JobTitle?.Trim(),
             IsActive = true,
             MustChangePassword = true,
@@ -179,7 +195,8 @@ public sealed class AdminService
             null,
             new { user.FullName, user.Email, user.Role, user.JobTitle },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapEmployeeDetail(user);
     }
@@ -191,14 +208,20 @@ public sealed class AdminService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
+        if (request.Role != UserRole.Employee)
+        {
+            throw AppException.Forbidden(ErrorCodes.AdminLimitReached, "Company administrators cannot assign administrative roles.");
+        }
+
         var now = _clock.UtcNow;
         var user = await _db.Users
             .Include(u => u.Devices.Where(d => d.IsActive))
-            .FirstOrDefaultAsync(u => u.Id == id, ct)
+            .FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Role == UserRole.Employee && u.Id == id, ct)
             ?? throw AppException.NotFound("Employee not found.");
 
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        if (await _db.Users.AnyAsync(u => u.Email == normalizedEmail && u.Id != id, ct))
+        if (await _db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email == normalizedEmail && u.Id != id, ct))
         {
             throw AppException.Conflict(ErrorCodes.Conflict, "Another user already uses this email.");
         }
@@ -208,7 +231,7 @@ public sealed class AdminService
         user.FullName = request.FullName.Trim();
         user.Email = normalizedEmail;
         user.Phone = request.Phone?.Trim();
-        user.Role = request.Role;
+        user.Role = UserRole.Employee;
         user.JobTitle = request.JobTitle?.Trim();
         user.UpdatedAtUtc = now;
 
@@ -222,7 +245,8 @@ public sealed class AdminService
             oldSnapshot,
             new { user.FullName, user.Email, user.Phone, user.Role, user.JobTitle },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapEmployeeDetail(user);
     }
@@ -234,6 +258,7 @@ public sealed class AdminService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         if (actorId == id && !request.IsActive)
         {
             throw AppException.BadRequest(ErrorCodes.ValidationError, "You cannot deactivate your own account.");
@@ -242,7 +267,7 @@ public sealed class AdminService
         var now = _clock.UtcNow;
         var user = await _db.Users
             .Include(u => u.Devices.Where(d => d.IsActive))
-            .FirstOrDefaultAsync(u => u.Id == id, ct)
+            .FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Role == UserRole.Employee && u.Id == id, ct)
             ?? throw AppException.NotFound("Employee not found.");
 
         var oldActive = user.IsActive;
@@ -265,7 +290,8 @@ public sealed class AdminService
             new { IsActive = oldActive },
             new { request.IsActive },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapEmployeeDetail(user);
     }
@@ -277,8 +303,9 @@ public sealed class AdminService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Role == UserRole.Employee && u.Id == id, ct)
             ?? throw AppException.NotFound("Employee not found.");
 
         user.PasswordHash = _passwords.HashPassword(user, request.TemporaryPassword);
@@ -291,15 +318,16 @@ public sealed class AdminService
         await _db.SaveChangesAsync(ct);
         _revocationCache.InvalidateUser(id);
 
-        await _audit.LogAsync(actorId, "USER_PASSWORD_RESET", "User", id.ToString(), null, new { MustChangePassword = true }, ipAddress, ct);
+        await _audit.LogAsync(actorId, "USER_PASSWORD_RESET", "User", id.ToString(), null, new { MustChangePassword = true }, ipAddress, ct, companyId);
     }
 
     public async Task ResetEmployeeDeviceAsync(Guid actorId, Guid id, string? ipAddress, CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var user = await _db.Users
             .Include(u => u.Devices.Where(d => d.IsActive))
-            .FirstOrDefaultAsync(u => u.Id == id, ct)
+            .FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Role == UserRole.Employee && u.Id == id, ct)
             ?? throw AppException.NotFound("Employee not found.");
 
         var revokedIds = new List<Guid>();
@@ -314,17 +342,18 @@ public sealed class AdminService
         await _db.SaveChangesAsync(ct);
         _revocationCache.InvalidateUser(id);
 
-        await _audit.LogAsync(actorId, "DEVICE_RESET", "User", id.ToString(), null, new { RevokedDeviceIds = revokedIds }, ipAddress, ct);
+        await _audit.LogAsync(actorId, "DEVICE_RESET", "User", id.ToString(), null, new { RevokedDeviceIds = revokedIds }, ipAddress, ct, companyId);
     }
 
     public async Task<RecoveryCodesResponse> RegenerateRecoveryCodesAsync(Guid adminId, string? ipAddress, CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var admin = await _db.Users.FirstOrDefaultAsync(u => u.Id == adminId && u.Role == UserRole.Admin, ct)
-            ?? throw AppException.Forbidden(ErrorCodes.RecoveryNotAllowed, "Only admins can generate recovery codes.");
+        var admin = await _db.Users.FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Id == adminId && u.Role == UserRole.Admin, ct)
+            ?? throw AppException.Forbidden(ErrorCodes.RecoveryNotAllowed, "Only company admins can generate recovery codes.");
 
         var existingUnused = await _db.RecoveryCodes
-            .Where(rc => rc.UserId == adminId && rc.UsedAtUtc == null)
+            .Where(rc => rc.CompanyId == companyId && rc.UserId == adminId && rc.UsedAtUtc == null)
             .ToListAsync(ct);
 
         foreach (var oldCode in existingUnused)
@@ -340,6 +369,7 @@ public sealed class AdminService
             _db.RecoveryCodes.Add(new RecoveryCode
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 UserId = adminId,
                 CodeHash = _passwords.HashPassword(admin, code),
                 CreatedAtUtc = now
@@ -347,14 +377,15 @@ public sealed class AdminService
         }
 
         await _db.SaveChangesAsync(ct);
-        await _audit.LogAsync(adminId, "RECOVERY_CODES_REGENERATED", "User", adminId.ToString(), null, new { Count = plainCodes.Count }, ipAddress, ct);
+        await _audit.LogAsync(adminId, "RECOVERY_CODES_REGENERATED", "User", adminId.ToString(), null, new { Count = plainCodes.Count }, ipAddress, ct, companyId);
 
         return new RecoveryCodesResponse(plainCodes);
     }
 
     public async Task<CompanySettingsDto> GetSettingsAsync(CancellationToken ct)
     {
-        var settings = await GetSettingsEntityAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsEntityAsync(companyId, ct);
         return MapSettings(settings);
     }
 
@@ -364,7 +395,8 @@ public sealed class AdminService
         string? ipAddress,
         CancellationToken ct)
     {
-        var settings = await _db.CompanySettings.FirstOrDefaultAsync(s => s.Id == 1, ct)
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await _db.CompanySettings.FirstOrDefaultAsync(s => s.CompanyId == companyId, ct)
             ?? throw AppException.NotFound("Company settings not found.");
 
         var oldSnapshot = MapSettings(settings);
@@ -382,17 +414,25 @@ public sealed class AdminService
         settings.CorrectionMaxDaysBack = request.CorrectionMaxDaysBack;
         settings.UpdatedAtUtc = _clock.UtcNow;
 
+        var company = await _db.Companies.FirstOrDefaultAsync(c => c.Id == companyId, ct);
+        if (company is not null)
+        {
+            company.Name = settings.CompanyName;
+            company.UpdatedAtUtc = settings.UpdatedAtUtc;
+        }
+
         await _db.SaveChangesAsync(ct);
 
         var newSnapshot = MapSettings(settings);
-        await _audit.LogAsync(actorId, "SETTINGS_UPDATED", "CompanySettings", "1", oldSnapshot, newSnapshot, ipAddress, ct);
+        await _audit.LogAsync(actorId, "SETTINGS_UPDATED", "CompanySettings", settings.Id.ToString(), oldSnapshot, newSnapshot, ipAddress, ct, companyId);
 
         return newSnapshot;
     }
 
     public async Task<IReadOnlyList<HolidayDto>> GetHolidaysAsync(int? year, CancellationToken ct)
     {
-        var query = _db.Holidays.AsNoTracking().AsQueryable();
+        var companyId = _tenant.RequireCompanyId();
+        var query = _db.Holidays.AsNoTracking().Where(h => h.CompanyId == companyId);
         if (year.HasValue)
         {
             var start = new DateOnly(year.Value, 1, 1);
@@ -408,7 +448,8 @@ public sealed class AdminService
 
     public async Task<HolidayDto> CreateHolidayAsync(Guid actorId, CreateHolidayRequest request, string? ipAddress, CancellationToken ct)
     {
-        if (await _db.Holidays.AnyAsync(h => h.Date == request.Date, ct))
+        var companyId = _tenant.RequireCompanyId();
+        if (await _db.Holidays.AnyAsync(h => h.CompanyId == companyId && h.Date == request.Date, ct))
         {
             throw AppException.Conflict(ErrorCodes.Conflict, "A holiday already exists for this date.");
         }
@@ -416,6 +457,7 @@ public sealed class AdminService
         var holiday = new Holiday
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             Date = request.Date,
             Name = request.Name.Trim(),
             CreatedAtUtc = _clock.UtcNow
@@ -424,19 +466,20 @@ public sealed class AdminService
         _db.Holidays.Add(holiday);
         await _db.SaveChangesAsync(ct);
 
-        await _audit.LogAsync(actorId, "HOLIDAY_CREATED", "Holiday", holiday.Id.ToString(), null, new { holiday.Date, holiday.Name }, ipAddress, ct);
+        await _audit.LogAsync(actorId, "HOLIDAY_CREATED", "Holiday", holiday.Id.ToString(), null, new { holiday.Date, holiday.Name }, ipAddress, ct, companyId);
         return new HolidayDto(holiday.Id, holiday.Date, holiday.Name);
     }
 
     public async Task DeleteHolidayAsync(Guid actorId, Guid id, string? ipAddress, CancellationToken ct)
     {
-        var holiday = await _db.Holidays.FirstOrDefaultAsync(h => h.Id == id, ct)
+        var companyId = _tenant.RequireCompanyId();
+        var holiday = await _db.Holidays.FirstOrDefaultAsync(h => h.CompanyId == companyId && h.Id == id, ct)
             ?? throw AppException.NotFound("Holiday not found.");
 
         _db.Holidays.Remove(holiday);
         await _db.SaveChangesAsync(ct);
 
-        await _audit.LogAsync(actorId, "HOLIDAY_DELETED", "Holiday", id.ToString(), new { holiday.Date, holiday.Name }, null, ipAddress, ct);
+        await _audit.LogAsync(actorId, "HOLIDAY_DELETED", "Holiday", id.ToString(), new { holiday.Date, holiday.Name }, null, ipAddress, ct, companyId);
     }
 
     public async Task<PagedResult<AttendanceAdminListDto>> GetAttendanceAsync(
@@ -448,14 +491,15 @@ public sealed class AdminService
         int pageSize,
         CancellationToken ct)
     {
-        var settings = await GetSettingsEntityAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsEntityAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId);
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var query = _db.Attendances
             .AsNoTracking()
             .Include(a => a.User)
-            .AsQueryable();
+            .Where(a => a.CompanyId == companyId);
 
         if (employeeId.HasValue)
         {
@@ -503,13 +547,14 @@ public sealed class AdminService
 
     public async Task<AttendanceDetailDto> GetAttendanceByIdAsync(Guid id, CancellationToken ct)
     {
-        var settings = await GetSettingsEntityAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsEntityAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId);
 
         var a = await _db.Attendances
             .AsNoTracking()
             .Include(x => x.User)
-            .FirstOrDefaultAsync(x => x.Id == id, ct)
+            .FirstOrDefaultAsync(x => x.CompanyId == companyId && x.Id == id, ct)
             ?? throw AppException.NotFound("Attendance record not found.");
 
         return MapAttendanceDetail(a, today);
@@ -522,16 +567,18 @@ public sealed class AdminService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var settings = await GetSettingsEntityAsync(ct);
+        var settings = await GetSettingsEntityAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(now, settings.TimeZoneId);
 
         var attendance = await _db.Attendances
             .Include(a => a.User)
-            .FirstOrDefaultAsync(a => a.Id == id, ct)
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.Id == id, ct)
             ?? throw AppException.NotFound("Attendance record not found.");
 
         return await ApplyManualEditAsync(
+            companyId,
             actorId,
             attendance,
             attendance.User,
@@ -552,17 +599,18 @@ public sealed class AdminService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var settings = await GetSettingsEntityAsync(ct);
+        var settings = await GetSettingsEntityAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(now, settings.TimeZoneId);
 
         var employee = await _db.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == request.UserId && u.Role == UserRole.Employee, ct)
+            .FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Id == request.UserId && u.Role == UserRole.Employee, ct)
             ?? throw AppException.NotFound("Employee not found.");
 
         var attendance = await _db.Attendances
-            .FirstOrDefaultAsync(a => a.UserId == request.UserId && a.WorkDate == request.WorkDate, ct);
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.UserId == request.UserId && a.WorkDate == request.WorkDate, ct);
 
         var action = "ATTENDANCE_MANUALLY_EDITED";
         if (attendance is null)
@@ -570,6 +618,7 @@ public sealed class AdminService
             attendance = new Attendance
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 UserId = employee.Id,
                 WorkDate = request.WorkDate
             };
@@ -578,6 +627,7 @@ public sealed class AdminService
         }
 
         return await ApplyManualEditAsync(
+            companyId,
             actorId,
             attendance,
             employee,
@@ -593,6 +643,7 @@ public sealed class AdminService
     }
 
     private async Task<AttendanceDetailDto> ApplyManualEditAsync(
+        Guid companyId,
         Guid actorId,
         Attendance attendance,
         User employee,
@@ -622,6 +673,7 @@ public sealed class AdminService
         var approvedPermMinutes = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 r.UserId == attendance.UserId &&
                 r.Type == LeaveType.LateArrivalPermission &&
                 r.Status == RequestStatus.Approved &&
@@ -656,7 +708,8 @@ public sealed class AdminService
                 attendance.ManualEditReason
             },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapAttendanceDetail(attendance, today, employee);
     }
@@ -672,7 +725,8 @@ public sealed class AdminService
             throw AppException.BadRequest(ErrorCodes.ValidationError, "Invalid year or month.");
         }
 
-        var settings = await GetSettingsEntityAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsEntityAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId);
 
         var monthStart = new DateOnly(year, month, 1);
@@ -681,7 +735,7 @@ public sealed class AdminService
 
         var holidayDates = (await _db.Holidays
             .AsNoTracking()
-            .Where(h => h.Date >= monthStart && h.Date <= monthEnd)
+            .Where(h => h.CompanyId == companyId && h.Date >= monthStart && h.Date <= monthEnd)
             .Select(h => h.Date)
             .ToListAsync(ct))
             .ToHashSet();
@@ -695,7 +749,7 @@ public sealed class AdminService
 
         var usersQuery = _db.Users
             .AsNoTracking()
-            .Where(u => u.Role == UserRole.Employee);
+            .Where(u => u.CompanyId == companyId && u.Role == UserRole.Employee);
 
         if (employeeId.HasValue)
         {
@@ -711,12 +765,13 @@ public sealed class AdminService
 
         var attendances = await _db.Attendances
             .AsNoTracking()
-            .Where(a => empIds.Contains(a.UserId) && a.WorkDate >= monthStart && a.WorkDate <= monthEnd)
+            .Where(a => a.CompanyId == companyId && empIds.Contains(a.UserId) && a.WorkDate >= monthStart && a.WorkDate <= monthEnd)
             .ToListAsync(ct);
 
         var approvedLeaves = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 empIds.Contains(r.UserId) &&
                 r.Status == RequestStatus.Approved &&
                 (r.Type == LeaveType.AnnualLeave || r.Type == LeaveType.SickLeave || r.Type == LeaveType.UnpaidLeave) &&
@@ -772,7 +827,8 @@ public sealed class AdminService
         Guid? employeeId,
         CancellationToken ct)
     {
-        var settings = await GetSettingsEntityAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsEntityAsync(companyId, ct);
         var rows = await GetMonthlyReportAsync(year, month, employeeId, ct);
         var bytes = _excel.ExportMonthlyReport(year, month, settings.CompanyName, rows);
         return (bytes, $"hader-attendance-{year}-{month:D2}.xlsx");
@@ -788,12 +844,13 @@ public sealed class AdminService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var query = _db.AuditLogs
             .AsNoTracking()
             .Include(l => l.Actor)
-            .AsQueryable();
+            .Where(l => l.CompanyId == companyId);
 
         if (actorId.HasValue)
         {
@@ -843,9 +900,9 @@ public sealed class AdminService
         return new PagedResult<AuditLogDto>(items, normPage, normSize, total);
     }
 
-    private async Task<CompanySettings> GetSettingsEntityAsync(CancellationToken ct)
+    private async Task<CompanySettings> GetSettingsEntityAsync(Guid companyId, CancellationToken ct)
     {
-        return await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct)
+        return await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct)
             ?? throw AppException.NotFound("Company settings have not been initialized.");
     }
 
@@ -858,6 +915,16 @@ public sealed class AdminService
         foreach (var t in tokens)
         {
             t.RevokedAtUtc = now;
+        }
+
+        var webSessions = await _db.WebSessions
+            .Where(s => s.UserId == userId && s.IsActive)
+            .ToListAsync(ct);
+
+        foreach (var ws in webSessions)
+        {
+            ws.IsActive = false;
+            ws.RevokedAtUtc = now;
         }
 
         var challenges = await _db.AuthChallenges

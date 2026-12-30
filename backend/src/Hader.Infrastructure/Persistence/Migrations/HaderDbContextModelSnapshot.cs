@@ -45,6 +45,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -73,6 +76,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IsPinned", "CreatedAtUtc");
 
+                    b.HasIndex("CompanyId", "IsPinned", "CreatedAtUtc");
+
                     b.ToTable("Announcements", (string)null);
                 });
 
@@ -85,6 +90,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AnnouncementId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("ReadAtUtc")
                         .HasColumnType("datetime2");
 
@@ -92,6 +100,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("UserId");
 
@@ -141,6 +151,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("CheckOutUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsManuallyEdited")
                         .HasColumnType("bit");
 
@@ -170,6 +183,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LastEditedById");
 
+                    b.HasIndex("CompanyId", "WorkDate");
+
                     b.HasIndex("UserId", "WorkDate")
                         .IsUnique();
 
@@ -188,6 +203,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(80)");
 
                     b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
@@ -218,6 +236,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedAtUtc");
 
+                    b.HasIndex("CompanyId", "CreatedAtUtc");
+
                     b.ToTable("AuditLogs", (string)null);
                 });
 
@@ -225,6 +245,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
@@ -254,11 +277,194 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("DeviceId");
 
                     b.HasIndex("UserId", "ExpiresAtUtc");
 
                     b.ToTable("AuthChallenges", (string)null);
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.Company", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ActivatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedByPlatformAdminId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Industry")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("LegalName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("SubscriptionPlanCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("SuspendedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("Companies", (string)null);
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.CompanyRegistrationRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid?>("ApprovedCompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CompanyEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("CompanyName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("CompanyPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Industry")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("LegalName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("PrimaryAdminEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("PrimaryAdminName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PrimaryAdminPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ReviewedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SecondaryAdminEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("SecondaryAdminName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("SecondaryAdminPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedCompanyId");
+
+                    b.HasIndex("CompanyEmail");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("Status", "CreatedAtUtc");
+
+                    b.ToTable("CompanyRegistrationRequests", (string)null);
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.CompanySettings", b =>
@@ -268,6 +474,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("AllowedRadiusMeters")
                         .HasColumnType("int");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CompanyName")
                         .IsRequired()
@@ -312,10 +521,10 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("CompanySettings", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_CompanySettings_SingleRow", "Id = 1");
-                        });
+                    b.HasIndex("CompanyId")
+                        .IsUnique();
+
+                    b.ToTable("CompanySettings", (string)null);
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.CorrectionRequest", b =>
@@ -325,6 +534,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("AttendanceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
@@ -385,6 +597,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_CorrectionRequests_UserId_WorkDate_Pending")
                         .HasFilter("[Status] = 'Pending'");
 
+                    b.HasIndex("CompanyId", "Status", "CreatedAtUtc");
+
                     b.ToTable("CorrectionRequests", (string)null);
                 });
 
@@ -392,6 +606,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("IsActive")
@@ -428,6 +645,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("UserId")
                         .IsUnique()
                         .HasDatabaseName("IX_Devices_UserId_Active")
@@ -440,6 +659,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
@@ -455,7 +677,7 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Date")
+                    b.HasIndex("CompanyId", "Date")
                         .IsUnique();
 
                     b.ToTable("Holidays", (string)null);
@@ -474,6 +696,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("AnnualUsedDays")
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("SickTotalDays")
                         .HasPrecision(6, 2)
@@ -497,6 +722,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("UserId", "Year")
                         .IsUnique();
@@ -526,6 +753,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<Guid?>("CancelledById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
@@ -584,6 +814,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "CreatedAtUtc");
 
+                    b.HasIndex("CompanyId", "Status", "CreatedAtUtc");
+
                     b.HasIndex("UserId", "Status", "StartDate", "EndDate");
 
                     b.ToTable("LeaveRequests", (string)null);
@@ -599,6 +831,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
@@ -631,6 +866,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("UserId", "IsRead", "CreatedAtUtc");
 
                     b.ToTable("Notifications", (string)null);
@@ -656,6 +893,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("BaseSalarySnapshot")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CurrencySnapshot")
                         .IsRequired()
@@ -718,6 +958,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("UserId");
 
                     b.HasIndex("PayrollRunId", "UserId")
@@ -734,6 +976,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("AbsenceDeductionFactor")
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("DailyDivisor")
                         .HasPrecision(9, 4)
@@ -768,16 +1013,19 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("PayrollRules", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_PayrollRules_SingleRow", "[Id] = 1");
-                        });
+                    b.HasIndex("CompanyId")
+                        .IsUnique();
+
+                    b.ToTable("PayrollRules", (string)null);
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.PayrollRun", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("GeneratedAtUtc")
@@ -817,7 +1065,7 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LockedById");
 
-                    b.HasIndex("Year", "Month")
+                    b.HasIndex("CompanyId", "Year", "Month")
                         .IsUnique();
 
                     b.ToTable("PayrollRuns", (string)null);
@@ -827,6 +1075,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("DeviceId")
@@ -850,6 +1101,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("DeviceId");
 
                     b.HasIndex("Token");
@@ -871,6 +1124,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
 
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -881,6 +1137,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("UserId");
 
@@ -893,10 +1151,13 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<Guid>("DeviceId")
+                    b.Property<Guid?>("DeviceId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("ExpiresAtUtc")
@@ -919,7 +1180,12 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("WebSessionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("DeviceId");
 
@@ -931,6 +1197,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("WebSessionId");
 
                     b.ToTable("RefreshTokens", (string)null);
                 });
@@ -944,6 +1212,9 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("BaseSalary")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Currency")
                         .IsRequired()
@@ -965,6 +1236,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("UserId")
                         .IsUnique();
 
@@ -979,6 +1252,13 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
+
+                    b.Property<string>("AdminTier")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
@@ -1017,8 +1297,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Role")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
@@ -1028,16 +1308,67 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users", (string)null);
+                    b.HasIndex("CompanyId", "Role", "IsActive");
+
+                    b.ToTable("Users", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_Role_CompanyId", "(Role = 'PlatformSuperAdmin' AND CompanyId IS NULL) OR (Role <> 'PlatformSuperAdmin' AND CompanyId IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.WebSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("UserId", "IsActive");
+
+                    b.ToTable("WebSessions", (string)null);
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.Announcement", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Company");
 
                     b.Navigation("CreatedBy");
                 });
@@ -1050,6 +1381,12 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -1058,11 +1395,19 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Announcement");
 
+                    b.Navigation("Company");
+
                     b.Navigation("User");
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.Attendance", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.User", "LastEditedBy")
                         .WithMany()
                         .HasForeignKey("LastEditedById")
@@ -1073,6 +1418,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Company");
 
                     b.Navigation("LastEditedBy");
 
@@ -1086,11 +1433,24 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ActorId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Actor");
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.AuthChallenge", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.Device", "Device")
                         .WithMany()
                         .HasForeignKey("DeviceId")
@@ -1103,9 +1463,39 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Company");
+
                     b.Navigation("Device");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.CompanyRegistrationRequest", b =>
+                {
+                    b.HasOne("Hader.Domain.Entities.Company", "ApprovedCompany")
+                        .WithMany()
+                        .HasForeignKey("ApprovedCompanyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hader.Domain.Entities.User", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ApprovedCompany");
+
+                    b.Navigation("ReviewedBy");
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.CompanySettings", b =>
+                {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithOne("Settings")
+                        .HasForeignKey("Hader.Domain.Entities.CompanySettings", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.CorrectionRequest", b =>
@@ -1114,6 +1504,12 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("AttendanceId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("Hader.Domain.Entities.User", "ReviewedBy")
                         .WithMany()
@@ -1128,6 +1524,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Attendance");
 
+                    b.Navigation("Company");
+
                     b.Navigation("ReviewedBy");
 
                     b.Navigation("User");
@@ -1135,22 +1533,49 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Hader.Domain.Entities.Device", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.User", "User")
                         .WithMany("Devices")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Company");
+
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.Holiday", b =>
+                {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany("Holidays")
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.LeaveBalance", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Company");
 
                     b.Navigation("User");
                 });
@@ -1161,6 +1586,12 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("CancelledById")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("Hader.Domain.Entities.User", "ReviewedBy")
                         .WithMany()
@@ -1175,6 +1606,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
                     b.Navigation("CancelledBy");
 
+                    b.Navigation("Company");
+
                     b.Navigation("ReviewedBy");
 
                     b.Navigation("User");
@@ -1182,17 +1615,30 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Hader.Domain.Entities.Notification", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Hader.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("Company");
+
                     b.Navigation("User");
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.PayrollItem", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.PayrollRun", "PayrollRun")
                         .WithMany("Items")
                         .HasForeignKey("PayrollRunId")
@@ -1205,13 +1651,32 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Company");
+
                     b.Navigation("PayrollRun");
 
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Hader.Domain.Entities.PayrollRule", b =>
+                {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithOne("PayrollRule")
+                        .HasForeignKey("Hader.Domain.Entities.PayrollRule", "CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("Hader.Domain.Entities.PayrollRun", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.User", "GeneratedBy")
                         .WithMany()
                         .HasForeignKey("GeneratedById")
@@ -1223,6 +1688,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .HasForeignKey("LockedById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("Company");
+
                     b.Navigation("GeneratedBy");
 
                     b.Navigation("LockedBy");
@@ -1230,6 +1697,12 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Hader.Domain.Entities.PushToken", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.Device", "Device")
                         .WithMany()
                         .HasForeignKey("DeviceId")
@@ -1242,6 +1715,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Company");
+
                     b.Navigation("Device");
 
                     b.Navigation("User");
@@ -1249,22 +1724,34 @@ namespace Hader.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Hader.Domain.Entities.RecoveryCode", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.User", "User")
                         .WithMany("RecoveryCodes")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Company");
+
                     b.Navigation("User");
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.RefreshToken", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Hader.Domain.Entities.Device", "Device")
                         .WithMany()
                         .HasForeignKey("DeviceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Hader.Domain.Entities.RefreshToken", "ReplacedBy")
                         .WithMany()
@@ -1277,20 +1764,65 @@ namespace Hader.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Hader.Domain.Entities.WebSession", "WebSession")
+                        .WithMany()
+                        .HasForeignKey("WebSessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
                     b.Navigation("Device");
 
                     b.Navigation("ReplacedBy");
 
                     b.Navigation("User");
+
+                    b.Navigation("WebSession");
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.SalaryProfile", b =>
                 {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Hader.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.User", b =>
+                {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany("Users")
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.WebSession", b =>
+                {
+                    b.HasOne("Hader.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hader.Domain.Entities.User", "User")
+                        .WithMany("WebSessions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
 
                     b.Navigation("User");
                 });
@@ -1298,6 +1830,17 @@ namespace Hader.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Hader.Domain.Entities.Announcement", b =>
                 {
                     b.Navigation("Reads");
+                });
+
+            modelBuilder.Entity("Hader.Domain.Entities.Company", b =>
+                {
+                    b.Navigation("Holidays");
+
+                    b.Navigation("PayrollRule");
+
+                    b.Navigation("Settings");
+
+                    b.Navigation("Users");
                 });
 
             modelBuilder.Entity("Hader.Domain.Entities.PayrollRun", b =>
@@ -1314,6 +1857,8 @@ namespace Hader.Infrastructure.Persistence.Migrations
                     b.Navigation("RecoveryCodes");
 
                     b.Navigation("RefreshTokens");
+
+                    b.Navigation("WebSessions");
                 });
 #pragma warning restore 612, 618
         }

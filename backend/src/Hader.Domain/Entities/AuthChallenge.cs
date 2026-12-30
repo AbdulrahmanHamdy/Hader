@@ -5,6 +5,8 @@ namespace Hader.Domain.Entities;
 public sealed class AuthChallenge
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
     public Guid DeviceId { get; set; }

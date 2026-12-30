@@ -61,6 +61,9 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
                 ["SeedAdmin:FullName"] = "Test Admin",
                 ["SeedAdmin:Email"] = "admin@hader.test",
                 ["SeedAdmin:TemporaryPassword"] = "AdminTemp#123",
+                ["SeedPlatformAdmin:FullName"] = "Test Super Admin",
+                ["SeedPlatformAdmin:Email"] = "superadmin@hader.test",
+                ["SeedPlatformAdmin:TemporaryPassword"] = "SuperAdmin#123",
                 ["PrivateStorage:RootPath"] = _privateStorageDir
             });
         });

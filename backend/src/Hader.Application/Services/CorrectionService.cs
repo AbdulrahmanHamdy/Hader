@@ -11,17 +11,20 @@ namespace Hader.Application.Services;
 public sealed class CorrectionService
 {
     private readonly IHaderDbContext _db;
+    private readonly ITenantContext _tenant;
     private readonly IDateTimeProvider _clock;
     private readonly IAuditLogger _audit;
     private readonly NotificationService _notifications;
 
     public CorrectionService(
         IHaderDbContext db,
+        ITenantContext tenant,
         IDateTimeProvider clock,
         IAuditLogger audit,
         NotificationService notifications)
     {
         _db = db;
+        _tenant = tenant;
         _clock = clock;
         _audit = audit;
         _notifications = notifications;
@@ -34,11 +37,12 @@ public sealed class CorrectionService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
         var query = _db.CorrectionRequests
             .AsNoTracking()
             .Include(r => r.User)
-            .Where(r => r.UserId == userId);
+            .Where(r => r.CompanyId == companyId && r.UserId == userId);
 
         if (status.HasValue)
         {
@@ -61,8 +65,9 @@ public sealed class CorrectionService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var settings = await GetSettingsAsync(ct);
+        var settings = await GetSettingsAsync(companyId, ct);
         var today = AttendanceTimeCalculator.GetWorkDate(now, settings.TimeZoneId);
 
         var maxDays = Math.Max(1, settings.CorrectionMaxDaysBack);
@@ -75,7 +80,7 @@ public sealed class CorrectionService
 
         var hasPending = await _db.CorrectionRequests
             .AsNoTracking()
-            .AnyAsync(c => c.UserId == userId && c.WorkDate == request.WorkDate && c.Status == RequestStatus.Pending, ct);
+            .AnyAsync(c => c.CompanyId == companyId && c.UserId == userId && c.WorkDate == request.WorkDate && c.Status == RequestStatus.Pending, ct);
 
         if (hasPending)
         {
@@ -103,7 +108,7 @@ public sealed class CorrectionService
 
         var existingAtt = await _db.Attendances
             .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.UserId == userId && a.WorkDate == request.WorkDate, ct);
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.UserId == userId && a.WorkDate == request.WorkDate, ct);
 
         var effectiveIn = proposedIn ?? existingAtt?.CheckInUtc;
         var effectiveOut = proposedOut ?? existingAtt?.CheckOutUtc;
@@ -118,12 +123,13 @@ public sealed class CorrectionService
             throw AppException.BadRequest(ErrorCodes.ValidationError, "Check-out time cannot be earlier than check-in time.");
         }
 
-        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct)
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Id == userId, ct)
             ?? throw AppException.NotFound("User not found.");
 
         var entity = new CorrectionRequest
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             UserId = userId,
             AttendanceId = existingAtt?.Id,
             WorkDate = request.WorkDate,
@@ -157,9 +163,11 @@ public sealed class CorrectionService
             null,
             new { entity.WorkDate, entity.ProposedCheckInUtc, entity.ProposedCheckOutUtc },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         await _notifications.NotifyAdminsAsync(
+            companyId,
             NotificationType.CorrectionSubmitted,
             "New Attendance Correction",
             "A new attendance correction request is awaiting review.",
@@ -177,9 +185,10 @@ public sealed class CorrectionService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var entity = await _db.CorrectionRequests
             .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.Id == requestId && r.UserId == userId, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Id == requestId && r.UserId == userId, ct)
             ?? throw AppException.NotFound("Correction request not found.");
 
         if (entity.Status != RequestStatus.Pending)
@@ -191,7 +200,7 @@ public sealed class CorrectionService
         entity.Version++;
         await SaveWithConcurrencyCheckAsync(ct);
 
-        await _audit.LogAsync(userId, "CORRECTION_REQUEST_CANCELLED", "CorrectionRequest", entity.Id.ToString(), null, null, ipAddress, ct);
+        await _audit.LogAsync(userId, "CORRECTION_REQUEST_CANCELLED", "CorrectionRequest", entity.Id.ToString(), null, null, ipAddress, ct, companyId);
         return MapDto(entity);
     }
 
@@ -202,11 +211,12 @@ public sealed class CorrectionService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
         var query = _db.CorrectionRequests
             .AsNoTracking()
             .Include(r => r.User)
-            .AsQueryable();
+            .Where(r => r.CompanyId == companyId);
 
         if (employeeId.HasValue)
         {
@@ -235,12 +245,13 @@ public sealed class CorrectionService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var settings = await GetSettingsAsync(ct);
+        var settings = await GetSettingsAsync(companyId, ct);
 
         var entity = await _db.CorrectionRequests
             .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.Id == requestId, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Id == requestId, ct)
             ?? throw AppException.NotFound("Correction request not found.");
 
         if (entity.Status != RequestStatus.Pending)
@@ -249,7 +260,7 @@ public sealed class CorrectionService
         }
 
         var attendance = await _db.Attendances
-            .FirstOrDefaultAsync(a => a.UserId == entity.UserId && a.WorkDate == entity.WorkDate, ct);
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.UserId == entity.UserId && a.WorkDate == entity.WorkDate, ct);
 
         object? oldAttSnapshot = null;
         if (attendance is null)
@@ -257,6 +268,7 @@ public sealed class CorrectionService
             attendance = new Attendance
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 UserId = entity.UserId,
                 WorkDate = entity.WorkDate
             };
@@ -297,6 +309,7 @@ public sealed class CorrectionService
         var approvedLatePermMinutes = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 r.UserId == entity.UserId &&
                 r.Type == LeaveType.LateArrivalPermission &&
                 r.Status == RequestStatus.Approved &&
@@ -336,9 +349,11 @@ public sealed class CorrectionService
                 entity.Reason
             },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         await _notifications.NotifyUserAsync(
+            companyId,
             entity.UserId,
             NotificationType.CorrectionReviewed,
             "Correction Request Approved",
@@ -357,10 +372,11 @@ public sealed class CorrectionService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var entity = await _db.CorrectionRequests
             .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.Id == requestId, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Id == requestId, ct)
             ?? throw AppException.NotFound("Correction request not found.");
 
         if (entity.Status != RequestStatus.Pending)
@@ -384,9 +400,11 @@ public sealed class CorrectionService
             new { Status = RequestStatus.Pending },
             new { Status = RequestStatus.Rejected, entity.RejectionReason },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         await _notifications.NotifyUserAsync(
+            companyId,
             entity.UserId,
             NotificationType.CorrectionReviewed,
             "Correction Request Updated",
@@ -412,9 +430,9 @@ public sealed class CorrectionService
         }
     }
 
-    private async Task<CompanySettings> GetSettingsAsync(CancellationToken ct)
+    private async Task<CompanySettings> GetSettingsAsync(Guid companyId, CancellationToken ct)
     {
-        return await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct)
+        return await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct)
             ?? throw AppException.NotFound("Company settings have not been initialized.");
     }
 

@@ -5,6 +5,8 @@ namespace Hader.Domain.Entities;
 public sealed class SalaryProfile
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
     public decimal BaseSalary { get; set; }
@@ -17,6 +19,8 @@ public sealed class SalaryProfile
 public sealed class PayrollRule
 {
     public int Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public decimal DailyDivisor { get; set; } = 30.0000m;
     public decimal StandardDailyHours { get; set; } = 8.00m;
     public LateDeductionMode LateDeductionMode { get; set; } = LateDeductionMode.PerMinuteProportional;
@@ -31,6 +35,8 @@ public sealed class PayrollRule
 public sealed class PayrollRun
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public int Year { get; set; }
     public int Month { get; set; }
     public PayrollRunStatus Status { get; set; } = PayrollRunStatus.Draft;
@@ -49,6 +55,8 @@ public sealed class PayrollRun
 public sealed class PayrollItem
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public Guid PayrollRunId { get; set; }
     public PayrollRun PayrollRun { get; set; } = null!;
     public Guid UserId { get; set; }

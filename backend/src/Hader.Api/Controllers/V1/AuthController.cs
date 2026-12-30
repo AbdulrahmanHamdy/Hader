@@ -118,10 +118,64 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
-    [Authorize(Policy = AuthPolicies.AuthenticatedAccess)]
+    [Authorize(Policy = AuthPolicies.MobileAuthenticatedAccess)]
     public async Task<IActionResult> Logout([FromBody] LogoutRequest request, CancellationToken ct)
     {
         await _authService.LogoutAsync(User.GetUserId(), User.GetDeviceId(), request, GetClientIp(), ct);
+        return NoContent();
+    }
+
+    [HttpPost("web/login")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-strict")]
+    public async Task<ActionResult<WebLoginResponse>> WebLogin(
+        [FromBody] LoginRequest request,
+        [FromServices] IValidator<LoginRequest> validator,
+        CancellationToken ct)
+    {
+        await validator.ValidateAndThrowAsync(request, ct);
+        var ua = Request.Headers.UserAgent.ToString();
+        return Ok(await _authService.WebLoginAsync(request, ua, GetClientIp(), ct));
+    }
+
+    [HttpPost("web/change-password")]
+    [Authorize(Policy = AuthPolicies.ChangePasswordAny)]
+    [EnableRateLimiting("auth-strict")]
+    public async Task<ActionResult<ChangePasswordResponse>> WebChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        [FromServices] IValidator<ChangePasswordRequest> validator,
+        CancellationToken ct)
+    {
+        await validator.ValidateAndThrowAsync(request, ct);
+        var result = await _authService.ChangeWebPasswordAsync(
+            User.GetUserId(),
+            User.IsOnboardingChangePassword(),
+            request,
+            GetClientIp(),
+            ct);
+        return Ok(result);
+    }
+
+    [HttpPost("web/refresh")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-strict")]
+    public async Task<ActionResult<AuthTokenResponse>> WebRefresh(
+        [FromBody] RefreshTokenRequest request,
+        CancellationToken ct)
+    {
+        return Ok(await _authService.WebRefreshAsync(request, GetClientIp(), ct));
+    }
+
+    [HttpPost("web/logout")]
+    [Authorize(Policy = AuthPolicies.ChangePasswordAny)]
+    public async Task<IActionResult> WebLogout([FromBody] LogoutRequest? request, CancellationToken ct)
+    {
+        var webSessionId = User.TryGetWebSessionId();
+        if (!webSessionId.HasValue)
+        {
+            return NoContent();
+        }
+        await _authService.WebLogoutAsync(User.GetUserId(), webSessionId.Value, request, GetClientIp(), ct);
         return NoContent();
     }
 

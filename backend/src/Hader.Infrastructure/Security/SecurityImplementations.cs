@@ -13,6 +13,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using ClosedXML.Excel;
+using Hader.Domain.Enums;
 
 namespace Hader.Infrastructure.Security;
 
@@ -55,15 +56,51 @@ public sealed class JwtTokenService : IJwtTokenService
     {
         var now = _clock.UtcNow;
         var expires = now.AddMinutes(_options.AccessTokenMinutes);
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim(ClaimTypes.Role, user.Role.ToString()),
-            new Claim("device_id", deviceId.ToString()),
-            new Claim("token_use", TokenScopes.Access),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new(JwtRegisteredClaimNames.Email, user.Email),
+            new(ClaimTypes.Role, user.Role.ToString()),
+            new("device_id", deviceId.ToString()),
+            new("session_type", SessionTypes.Mobile),
+            new("token_use", TokenScopes.Access),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+        if (user.CompanyId.HasValue)
+        {
+            claims.Add(new Claim("company_id", user.CompanyId.Value.ToString()));
+        }
+
+        var creds = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256);
+        var token = new JwtSecurityToken(
+            issuer: _options.Issuer,
+            audience: _options.Audience,
+            claims: claims,
+            notBefore: now,
+            expires: expires,
+            signingCredentials: creds);
+
+        return (new JwtSecurityTokenHandler().WriteToken(token), expires);
+    }
+
+    public (string Token, DateTime ExpiresAtUtc) CreateWebAccessToken(User user, Guid webSessionId)
+    {
+        var now = _clock.UtcNow;
+        var expires = now.AddMinutes(_options.AccessTokenMinutes);
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new(JwtRegisteredClaimNames.Email, user.Email),
+            new(ClaimTypes.Role, user.Role.ToString()),
+            new("web_session_id", webSessionId.ToString()),
+            new("session_type", SessionTypes.Web),
+            new("token_use", TokenScopes.Access),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        };
+        if (user.CompanyId.HasValue)
+        {
+            claims.Add(new Claim("company_id", user.CompanyId.Value.ToString()));
+        }
 
         var creds = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(
@@ -170,11 +207,13 @@ public sealed class AuditLogger : IAuditLogger
         object? oldValue,
         object? newValue,
         string? ipAddress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? companyId = null)
     {
         _db.AuditLogs.Add(new AuditLog
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             ActorId = actorId,
             Action = action,
             Entity = entity,
@@ -203,33 +242,105 @@ public sealed class MemoryRevocationCache : IRevocationCache
     public void InvalidateUser(Guid userId)
     {
         _cache.Remove(GetKey(userId));
+        _cache.Remove(GetWebKey(userId));
+    }
+
+    public void InvalidateCompany(Guid companyId)
+    {
+        _cache.Remove(GetCompanyKey(companyId));
     }
 
     public async Task<bool> IsSessionActiveAsync(Guid userId, Guid deviceId, CancellationToken cancellationToken = default)
     {
         var key = GetKey(userId);
-        if (_cache.TryGetValue<(bool IsActive, Guid? ActiveDeviceId)>(key, out var cached))
+        if (!_cache.TryGetValue<(bool IsActive, Guid? ActiveDeviceId, Guid? CompanyId)>(key, out var entry))
         {
-            return cached.IsActive && cached.ActiveDeviceId == deviceId;
+            var userState = await _db.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new
+                {
+                    u.IsActive,
+                    u.CompanyId,
+                    ActiveDeviceId = u.Devices.Where(d => d.IsActive).Select(d => (Guid?)d.Id).FirstOrDefault()
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            entry = userState is null
+                ? (false, null, null)
+                : (userState.IsActive, userState.ActiveDeviceId, userState.CompanyId);
+
+            _cache.Set(key, entry, TimeSpan.FromSeconds(30));
         }
 
-        var userState = await _db.Users
+        if (!entry.IsActive || entry.ActiveDeviceId != deviceId)
+        {
+            return false;
+        }
+
+        if (entry.CompanyId.HasValue)
+        {
+            return await IsCompanyActiveAsync(entry.CompanyId.Value, cancellationToken);
+        }
+
+        return false;
+    }
+
+    public async Task<bool> IsWebSessionActiveAsync(Guid userId, Guid webSessionId, CancellationToken cancellationToken = default)
+    {
+        var key = GetWebKey(userId);
+        if (!_cache.TryGetValue<(bool IsActive, Guid? CompanyId, HashSet<Guid> ActiveSessions)>(key, out var entry))
+        {
+            var userState = await _db.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new
+                {
+                    u.IsActive,
+                    u.CompanyId,
+                    ActiveSessionIds = u.WebSessions.Where(ws => ws.IsActive).Select(ws => ws.Id).ToList()
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            entry = userState is null
+                ? (false, null, [])
+                : (userState.IsActive, userState.CompanyId, userState.ActiveSessionIds.ToHashSet());
+
+            _cache.Set(key, entry, TimeSpan.FromSeconds(30));
+        }
+
+        if (!entry.IsActive || !entry.ActiveSessions.Contains(webSessionId))
+        {
+            return false;
+        }
+
+        if (entry.CompanyId.HasValue)
+        {
+            return await IsCompanyActiveAsync(entry.CompanyId.Value, cancellationToken);
+        }
+
+        return true;
+    }
+
+    private async Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken cancellationToken)
+    {
+        var cKey = GetCompanyKey(companyId);
+        if (_cache.TryGetValue<bool>(cKey, out var active))
+        {
+            return active;
+        }
+
+        var isCompanyActive = await _db.Companies
             .AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => new
-            {
-                u.IsActive,
-                ActiveDeviceId = u.Devices.Where(d => d.IsActive).Select(d => (Guid?)d.Id).FirstOrDefault()
-            })
+            .Where(c => c.Id == companyId)
+            .Select(c => c.Status == CompanyStatus.Active)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var entry = userState is null
-            ? (false, (Guid?)null)
-            : (userState.IsActive, userState.ActiveDeviceId);
-
-        _cache.Set(key, entry, TimeSpan.FromSeconds(30));
-        return entry.Item1 && entry.Item2 == deviceId;
+        _cache.Set(cKey, isCompanyActive, TimeSpan.FromSeconds(30));
+        return isCompanyActive;
     }
 
     private static string GetKey(Guid userId) => $"session-active:{userId}";
+    private static string GetWebKey(Guid userId) => $"web-session-active:{userId}";
+    private static string GetCompanyKey(Guid companyId) => $"company-active:{companyId}";
 }

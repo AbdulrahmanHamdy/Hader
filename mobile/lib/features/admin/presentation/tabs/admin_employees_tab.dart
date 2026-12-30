@@ -210,21 +210,6 @@ class _AdminEmployeesTabState extends ConsumerState<AdminEmployeesTab> {
                     decoration: InputDecoration(labelText: l10n.jobTitleLabel),
                   ),
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<UserRole>(
-                    value: role,
-                    decoration: InputDecoration(labelText: l10n.roleLabel),
-                    items: [
-                      DropdownMenuItem(
-                        value: UserRole.employee,
-                        child: Text(l10n.roleEmployee),
-                      ),
-                      DropdownMenuItem(
-                        value: UserRole.admin,
-                        child: Text(l10n.roleAdmin),
-                      ),
-                    ],
-                    onChanged: (v) => setLocal(() => role = v ?? UserRole.employee),
-                  ),
                   if (existing == null) ...[
                     const SizedBox(height: 10),
                     TextFormField(

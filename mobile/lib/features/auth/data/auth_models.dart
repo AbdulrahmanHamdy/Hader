@@ -15,6 +15,9 @@ class UserProfile {
   final UserRole role;
   final String? jobTitle;
   final String deviceId;
+  final String? companyId;
+  final String? companyName;
+  final String? adminTier;
 
   const UserProfile({
     required this.id,
@@ -24,6 +27,9 @@ class UserProfile {
     required this.role,
     required this.jobTitle,
     required this.deviceId,
+    this.companyId,
+    this.companyName,
+    this.adminTier,
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -34,7 +40,10 @@ class UserProfile {
       phone: json['phone'] as String?,
       role: UserRole.fromApi((json['role'] as String?) ?? 'Employee'),
       jobTitle: json['jobTitle'] as String?,
-      deviceId: json['deviceId'] as String,
+      deviceId: (json['deviceId'] as String?) ?? '',
+      companyId: json['companyId'] as String?,
+      companyName: json['companyName'] as String?,
+      adminTier: json['adminTier'] as String?,
     );
   }
 
@@ -46,6 +55,9 @@ class UserProfile {
         'role': role == UserRole.admin ? 'Admin' : 'Employee',
         'jobTitle': jobTitle,
         'deviceId': deviceId,
+        if (companyId != null) 'companyId': companyId,
+        if (companyName != null) 'companyName': companyName,
+        if (adminTier != null) 'adminTier': adminTier,
       };
 }
 

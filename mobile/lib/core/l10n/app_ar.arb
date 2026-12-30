@@ -385,5 +385,10 @@
   "selectEmployeeLabel": "الموظف",
   "requestApprovedMsg": "تمت الموافقة على الطلب",
   "requestRejectedMsg": "تم رفض الطلب",
-  "clearTimeLabel": "مسح"
+  "clearTimeLabel": "مسح",
+  "errCompanySuspended": "تم تعليق حساب الشركة مؤقتاً. تواصل مع إدارة المنصة.",
+  "errCompanyDeactivated": "تم إيقاف حساب الشركة.",
+  "errCompanyPending": "طلب تسجيل الشركة قيد المراجعة ولم يتم تفعيله بعد.",
+  "errWebOnlyRole": "حسابات إدارة المنصة تستخدم لوحة التحكم عبر الويب فقط.",
+  "errAdminLimitReached": "كل شركة لها حسابا إدارة فقط ولا يمكن إنشاء حساب إدارة إضافي."
 }

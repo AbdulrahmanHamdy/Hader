@@ -51,6 +51,7 @@ public sealed class AuthService
         var email = NormalizeEmail(request.Email);
 
         var user = await _db.Users
+            .Include(u => u.Company)
             .Include(u => u.Devices.Where(d => d.IsActive))
             .FirstOrDefaultAsync(u => u.Email == email, ct);
 
@@ -67,10 +68,17 @@ public sealed class AuthService
             throw AppException.Unauthorized(ErrorCodes.InvalidCredentials, "Invalid email or password.");
         }
 
+        if (user.Role == UserRole.PlatformSuperAdmin)
+        {
+            throw AppException.Forbidden(ErrorCodes.WebOnlyRole, "Platform Super Admin accounts must sign in through the web portal.");
+        }
+
         if (!user.IsActive)
         {
             throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
         }
+
+        EnsureCompanyActive(user.Company);
 
         await ResetFailedAttemptsIfNeededAsync(user, ct);
 
@@ -87,7 +95,9 @@ public sealed class AuthService
             return new LoginResponse("REGISTER_DEVICE", OnboardingToken: onboardingToken);
         }
 
-        var challenge = await CreateChallengeEntityAsync(user.Id, activeDevice.Id, ChallengePurpose.Login, now, ct);
+        var companyId = user.CompanyId
+            ?? throw AppException.Forbidden(ErrorCodes.Forbidden, "User is not assigned to a company.");
+        var challenge = await CreateChallengeEntityAsync(companyId, user.Id, activeDevice.Id, ChallengePurpose.Login, now, ct);
         return new LoginResponse(
             "BIOMETRIC_CHALLENGE",
             ChallengeId: challenge.Id,
@@ -102,6 +112,7 @@ public sealed class AuthService
         var email = NormalizeEmail(request.Email);
 
         var user = await _db.Users
+            .Include(u => u.Company)
             .Include(u => u.RecoveryCodes.Where(rc => rc.UsedAtUtc == null))
             .Include(u => u.Devices.Where(d => d.IsActive))
             .FirstOrDefaultAsync(u => u.Email == email, ct);
@@ -115,13 +126,15 @@ public sealed class AuthService
 
         if (user.Role != UserRole.Admin)
         {
-            throw AppException.Forbidden(ErrorCodes.RecoveryNotAllowed, "Recovery codes are only available for Admin accounts.");
+            throw AppException.Forbidden(ErrorCodes.RecoveryNotAllowed, "Recovery codes are only available for Company Admin accounts.");
         }
 
         if (!user.IsActive)
         {
             throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
         }
+
+        EnsureCompanyActive(user.Company);
 
         if (!_passwords.VerifyPassword(user, user.PasswordHash, request.Password))
         {
@@ -150,7 +163,7 @@ public sealed class AuthService
         await RevokeAllUserSessionsAsync(user.Id, now, ct);
         await _db.SaveChangesAsync(ct);
 
-        await _audit.LogAsync(user.Id, "ADMIN_RECOVERY_USED", "User", user.Id.ToString(), null, new { matchedCode.Id }, ipAddress, ct);
+        await _audit.LogAsync(user.Id, "ADMIN_RECOVERY_USED", "User", user.Id.ToString(), null, new { matchedCode.Id }, ipAddress, ct, user.CompanyId);
 
         if (user.MustChangePassword)
         {
@@ -162,15 +175,33 @@ public sealed class AuthService
         return new LoginResponse("REGISTER_DEVICE", OnboardingToken: deviceToken);
     }
 
-    public async Task<ChangePasswordResponse> ChangePasswordAsync(
+    public Task<ChangePasswordResponse> ChangePasswordAsync(
         Guid userId,
         bool isOnboardingScope,
+        ChangePasswordRequest request,
+        string? ipAddress,
+        CancellationToken ct) =>
+        ChangePasswordInternalAsync(userId, isOnboardingScope, isWebSession: false, request, ipAddress, ct);
+
+    public Task<ChangePasswordResponse> ChangeWebPasswordAsync(
+        Guid userId,
+        bool isOnboardingScope,
+        ChangePasswordRequest request,
+        string? ipAddress,
+        CancellationToken ct) =>
+        ChangePasswordInternalAsync(userId, isOnboardingScope, isWebSession: true, request, ipAddress, ct);
+
+    private async Task<ChangePasswordResponse> ChangePasswordInternalAsync(
+        Guid userId,
+        bool isOnboardingScope,
+        bool isWebSession,
         ChangePasswordRequest request,
         string? ipAddress,
         CancellationToken ct)
     {
         var now = _clock.UtcNow;
         var user = await _db.Users
+            .Include(u => u.Company)
             .Include(u => u.Devices.Where(d => d.IsActive))
             .FirstOrDefaultAsync(u => u.Id == userId, ct)
             ?? throw AppException.NotFound("User not found.");
@@ -178,6 +209,11 @@ public sealed class AuthService
         if (!user.IsActive)
         {
             throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
+        }
+
+        if (user.CompanyId.HasValue)
+        {
+            EnsureCompanyActive(user.Company);
         }
 
         if (!isOnboardingScope)
@@ -201,9 +237,9 @@ public sealed class AuthService
         await RevokeAllUserSessionsAsync(user.Id, now, ct);
         await _db.SaveChangesAsync(ct);
 
-        await _audit.LogAsync(user.Id, "PASSWORD_CHANGED", "User", user.Id.ToString(), null, new { isOnboardingScope }, ipAddress, ct);
+        await _audit.LogAsync(user.Id, "PASSWORD_CHANGED", "User", user.Id.ToString(), null, new { isOnboardingScope, isWebSession }, ipAddress, ct, user.CompanyId);
 
-        if (!user.Devices.Any(d => d.IsActive))
+        if (!isWebSession && user.Role != UserRole.PlatformSuperAdmin && !user.Devices.Any(d => d.IsActive))
         {
             var (onboardingToken, _) = _jwt.CreateOnboardingToken(user, TokenScopes.OnboardingRegisterDevice);
             return new ChangePasswordResponse("REGISTER_DEVICE", onboardingToken);
@@ -220,14 +256,25 @@ public sealed class AuthService
     {
         var now = _clock.UtcNow;
         var user = await _db.Users
+            .Include(u => u.Company)
             .Include(u => u.Devices.Where(d => d.IsActive))
             .FirstOrDefaultAsync(u => u.Id == userId, ct)
             ?? throw AppException.NotFound("User not found.");
+
+        if (user.Role == UserRole.PlatformSuperAdmin)
+        {
+            throw AppException.Forbidden(ErrorCodes.WebOnlyRole, "Platform Super Admin accounts do not use mobile devices.");
+        }
 
         if (!user.IsActive)
         {
             throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
         }
+
+        EnsureCompanyActive(user.Company);
+
+        var companyId = user.CompanyId
+            ?? throw AppException.Forbidden(ErrorCodes.Forbidden, "User is not assigned to a company.");
 
         if (user.MustChangePassword)
         {
@@ -254,6 +301,7 @@ public sealed class AuthService
         var device = new Device
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             UserId = userId,
             PublicKey = request.PublicKey.Trim(),
             KeyAlgorithm = "ECDSA_P256_SHA256",
@@ -266,7 +314,7 @@ public sealed class AuthService
         _db.Devices.Add(device);
         await _db.SaveChangesAsync(ct);
 
-        var challenge = await CreateChallengeEntityAsync(userId, device.Id, ChallengePurpose.DeviceRegistration, now, ct);
+        var challenge = await CreateChallengeEntityAsync(companyId, userId, device.Id, ChallengePurpose.DeviceRegistration, now, ct);
 
         await _audit.LogAsync(
             userId,
@@ -276,7 +324,8 @@ public sealed class AuthService
             null,
             new { device.Platform, device.Model },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return new RegisterDeviceResponse(device.Id, challenge.Id, challenge.Nonce, challenge.ExpiresAtUtc);
     }
@@ -303,20 +352,24 @@ public sealed class AuthService
 
             var email = NormalizeEmail(request.Email);
             var user = await _db.Users
+                .Include(u => u.Company)
                 .Include(u => u.Devices.Where(d => d.IsActive))
                 .FirstOrDefaultAsync(u => u.Email == email, ct);
 
-            if (user is null || !user.IsActive || user.MustChangePassword)
+            if (user is null || !user.IsActive || user.MustChangePassword || user.Role == UserRole.PlatformSuperAdmin)
             {
                 throw AppException.Unauthorized(ErrorCodes.DeviceNotRegistered, "Account is not eligible for biometric login.");
             }
 
+            EnsureCompanyActive(user.Company);
             EnsureNotLockedOut(user, now);
 
             var device = user.Devices.FirstOrDefault(d => d.IsActive)
                 ?? throw AppException.Forbidden(ErrorCodes.DeviceNotRegistered, "No active device registered.");
 
-            var challenge = await CreateChallengeEntityAsync(user.Id, device.Id, ChallengePurpose.Login, now, ct);
+            var companyId = user.CompanyId
+                ?? throw AppException.Forbidden(ErrorCodes.Forbidden, "User is not assigned to a company.");
+            var challenge = await CreateChallengeEntityAsync(companyId, user.Id, device.Id, ChallengePurpose.Login, now, ct);
             return new ChallengeResponse(challenge.Id, challenge.Nonce, challenge.ExpiresAtUtc);
         }
 
@@ -332,7 +385,18 @@ public sealed class AuthService
             throw AppException.Unauthorized(ErrorCodes.DeviceRevoked, "User or device is no longer active.");
         }
 
+        var authUser = await _db.Users
+            .AsNoTracking()
+            .Include(u => u.Company)
+            .FirstOrDefaultAsync(u => u.Id == authenticatedUserId.Value, ct)
+            ?? throw AppException.Unauthorized(ErrorCodes.Unauthorized, "Authentication required.");
+
+        EnsureCompanyActive(authUser.Company);
+        var authCompanyId = authUser.CompanyId
+            ?? throw AppException.Forbidden(ErrorCodes.Forbidden, "User is not assigned to a company.");
+
         var attendanceChallenge = await CreateChallengeEntityAsync(
+            authCompanyId,
             authenticatedUserId.Value,
             authenticatedDeviceId.Value,
             request.Purpose,
@@ -352,6 +416,7 @@ public sealed class AuthService
         var now = _clock.UtcNow;
         var challenge = await _db.AuthChallenges
             .Include(c => c.User)
+            .ThenInclude(u => u.Company)
             .Include(c => c.Device)
             .FirstOrDefaultAsync(c => c.Id == request.ChallengeId, ct)
             ?? throw AppException.Unauthorized(ErrorCodes.ChallengeNotFound, "Challenge not found.");
@@ -385,6 +450,7 @@ public sealed class AuthService
             throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
         }
 
+        EnsureCompanyActive(user.Company);
         EnsureNotLockedOut(user, now);
 
         if (challenge.Purpose == ChallengePurpose.Login && !device.IsActive)
@@ -428,11 +494,12 @@ public sealed class AuthService
                 null,
                 new { device.Platform, device.Model },
                 ipAddress,
-                ct);
+                ct,
+                user.CompanyId);
         }
 
         var (accessToken, accessExp) = _jwt.CreateAccessToken(user, device.Id);
-        var (refreshRaw, refreshExp) = await IssueRefreshTokenAsync(user.Id, device.Id, Guid.NewGuid(), now, ct);
+        var (refreshRaw, refreshExp) = await IssueRefreshTokenAsync(user.CompanyId, user.Id, device.Id, webSessionId: null, Guid.NewGuid(), now, ct);
 
         await _db.SaveChangesAsync(ct);
         _revocationCache.InvalidateUser(user.Id);
@@ -445,14 +512,15 @@ public sealed class AuthService
             null,
             new { device.Id, challenge.Purpose },
             ipAddress,
-            ct);
+            ct,
+            user.CompanyId);
 
         return new AuthTokenResponse(
             accessToken,
             accessExp,
             refreshRaw,
             refreshExp,
-            new CurrentUserDto(user.Id, user.FullName, user.Email, user.Phone, user.Role, user.JobTitle, device.Id));
+            MapCurrentUser(user, deviceId: device.Id, webSessionId: null));
     }
 
     public async Task<AuthTokenResponse> RefreshAsync(RefreshTokenRequest request, string? ipAddress, CancellationToken ct)
@@ -462,10 +530,11 @@ public sealed class AuthService
 
         var existing = await _db.RefreshTokens
             .Include(t => t.User)
+            .ThenInclude(u => u.Company)
             .Include(t => t.Device)
             .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
 
-        if (existing is null)
+        if (existing is null || !existing.DeviceId.HasValue || existing.Device is null)
         {
             throw AppException.Unauthorized(ErrorCodes.InvalidRefreshToken, "Invalid refresh token.");
         }
@@ -493,7 +562,8 @@ public sealed class AuthService
                 null,
                 new { RevokedCount = familyTokens.Count },
                 ipAddress,
-                ct);
+                ct,
+                existing.User.CompanyId);
 
             throw AppException.Unauthorized(ErrorCodes.TokenReuseDetected, "Refresh token reuse detected. Session revoked.");
         }
@@ -508,14 +578,18 @@ public sealed class AuthService
             throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
         }
 
+        EnsureCompanyActive(existing.User.Company);
+
         if (!existing.Device.IsActive)
         {
             throw AppException.Unauthorized(ErrorCodes.DeviceRevoked, "Registered device has been revoked.");
         }
 
         var (newRefreshRaw, newRefreshExp, newEntity) = CreateRefreshTokenEntity(
+            existing.User.CompanyId,
             existing.UserId,
             existing.DeviceId,
+            webSessionId: null,
             existing.FamilyId,
             now);
 
@@ -523,7 +597,7 @@ public sealed class AuthService
         existing.RevokedAtUtc = now;
         existing.ReplacedById = newEntity.Id;
 
-        var (accessToken, accessExp) = _jwt.CreateAccessToken(existing.User, existing.DeviceId);
+        var (accessToken, accessExp) = _jwt.CreateAccessToken(existing.User, existing.DeviceId.Value);
         await _db.SaveChangesAsync(ct);
 
         return new AuthTokenResponse(
@@ -531,14 +605,7 @@ public sealed class AuthService
             accessExp,
             newRefreshRaw,
             newRefreshExp,
-            new CurrentUserDto(
-                existing.User.Id,
-                existing.User.FullName,
-                existing.User.Email,
-                existing.User.Phone,
-                existing.User.Role,
-                existing.User.JobTitle,
-                existing.DeviceId));
+            MapCurrentUser(existing.User, deviceId: existing.DeviceId, webSessionId: null));
     }
 
     public async Task LogoutAsync(Guid userId, Guid deviceId, LogoutRequest request, string? ipAddress, CancellationToken ct)
@@ -576,8 +643,226 @@ public sealed class AuthService
             _db.PushTokens.RemoveRange(deviceTokens);
         }
 
+        var companyId = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.CompanyId).FirstOrDefaultAsync(ct);
         await _db.SaveChangesAsync(ct);
-        await _audit.LogAsync(userId, "LOGOUT", "User", userId.ToString(), null, null, ipAddress, ct);
+        await _audit.LogAsync(userId, "LOGOUT", "User", userId.ToString(), null, null, ipAddress, ct, companyId);
+    }
+
+    public async Task<WebLoginResponse> WebLoginAsync(
+        LoginRequest request,
+        string? userAgent,
+        string? ipAddress,
+        CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var email = NormalizeEmail(request.Email);
+
+        var user = await _db.Users
+            .Include(u => u.Company)
+            .FirstOrDefaultAsync(u => u.Email == email, ct);
+
+        if (user is null)
+        {
+            throw AppException.Unauthorized(ErrorCodes.InvalidCredentials, "Invalid email or password.");
+        }
+
+        EnsureNotLockedOut(user, now);
+
+        if (!_passwords.VerifyPassword(user, user.PasswordHash, request.Password))
+        {
+            await RegisterFailedAttemptAsync(user, now, ipAddress, "WEB_LOGIN_FAILED", ct);
+            throw AppException.Unauthorized(ErrorCodes.InvalidCredentials, "Invalid email or password.");
+        }
+
+        if (user.Role == UserRole.Employee)
+        {
+            throw AppException.Forbidden(ErrorCodes.MobileOnlyRole, "Employee accounts must use the Hader mobile application.");
+        }
+
+        if (!user.IsActive)
+        {
+            throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
+        }
+
+        if (user.Role == UserRole.Admin)
+        {
+            EnsureCompanyActive(user.Company);
+        }
+
+        await ResetFailedAttemptsIfNeededAsync(user, ct);
+
+        if (user.MustChangePassword)
+        {
+            var (onboardingToken, _) = _jwt.CreateOnboardingToken(user, TokenScopes.OnboardingChangePassword);
+            return new WebLoginResponse("CHANGE_PASSWORD", OnboardingToken: onboardingToken);
+        }
+
+        var session = new WebSession
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            CompanyId = user.CompanyId,
+            UserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent.Trim()[..Math.Min(userAgent.Trim().Length, 300)],
+            IpAddress = ipAddress,
+            IsActive = true,
+            CreatedAtUtc = now
+        };
+        _db.WebSessions.Add(session);
+
+        var (accessToken, accessExp) = _jwt.CreateWebAccessToken(user, session.Id);
+        var (refreshRaw, refreshExp) = await IssueRefreshTokenAsync(user.CompanyId, user.Id, deviceId: null, session.Id, Guid.NewGuid(), now, ct);
+
+        await _db.SaveChangesAsync(ct);
+        _revocationCache.InvalidateUser(user.Id);
+
+        await _audit.LogAsync(
+            user.Id,
+            "WEB_LOGIN",
+            "User",
+            user.Id.ToString(),
+            null,
+            new { session.Id, user.Role },
+            ipAddress,
+            ct,
+            user.CompanyId);
+
+        var tokenResponse = new AuthTokenResponse(
+            accessToken,
+            accessExp,
+            refreshRaw,
+            refreshExp,
+            MapCurrentUser(user, deviceId: null, webSessionId: session.Id));
+
+        return new WebLoginResponse("AUTHENTICATED", Session: tokenResponse);
+    }
+
+    public async Task<AuthTokenResponse> WebRefreshAsync(RefreshTokenRequest request, string? ipAddress, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var hash = _jwt.HashToken(request.RefreshToken);
+
+        var existing = await _db.RefreshTokens
+            .Include(t => t.User)
+            .ThenInclude(u => u.Company)
+            .Include(t => t.WebSession)
+            .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
+
+        if (existing is null || !existing.WebSessionId.HasValue || existing.WebSession is null)
+        {
+            throw AppException.Unauthorized(ErrorCodes.InvalidRefreshToken, "Invalid refresh token.");
+        }
+
+        if (existing.RevokedAtUtc.HasValue || existing.ReplacedById.HasValue)
+        {
+            var familyTokens = await _db.RefreshTokens
+                .Where(t => t.FamilyId == existing.FamilyId && t.RevokedAtUtc == null)
+                .ToListAsync(ct);
+
+            foreach (var ft in familyTokens)
+            {
+                ft.RevokedAtUtc = now;
+            }
+
+            existing.WebSession.IsActive = false;
+            existing.WebSession.RevokedAtUtc = now;
+
+            await _db.SaveChangesAsync(ct);
+            _revocationCache.InvalidateUser(existing.UserId);
+
+            await _audit.LogAsync(
+                existing.UserId,
+                "WEB_TOKEN_REUSE_DETECTED",
+                "RefreshToken",
+                existing.FamilyId.ToString(),
+                null,
+                new { RevokedCount = familyTokens.Count },
+                ipAddress,
+                ct,
+                existing.User.CompanyId);
+
+            throw AppException.Unauthorized(ErrorCodes.TokenReuseDetected, "Refresh token reuse detected. Session revoked.");
+        }
+
+        if (existing.ExpiresAtUtc <= now)
+        {
+            throw AppException.Unauthorized(ErrorCodes.InvalidRefreshToken, "Refresh token has expired.");
+        }
+
+        if (!existing.User.IsActive)
+        {
+            throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
+        }
+
+        if (existing.User.Role == UserRole.Admin)
+        {
+            EnsureCompanyActive(existing.User.Company);
+        }
+
+        if (!existing.WebSession.IsActive)
+        {
+            throw AppException.Unauthorized(ErrorCodes.Unauthorized, "Web session has been revoked.");
+        }
+
+        var (newRefreshRaw, newRefreshExp, newEntity) = CreateRefreshTokenEntity(
+            existing.User.CompanyId,
+            existing.UserId,
+            deviceId: null,
+            existing.WebSessionId,
+            existing.FamilyId,
+            now);
+
+        _db.RefreshTokens.Add(newEntity);
+        existing.RevokedAtUtc = now;
+        existing.ReplacedById = newEntity.Id;
+
+        var (accessToken, accessExp) = _jwt.CreateWebAccessToken(existing.User, existing.WebSessionId.Value);
+        await _db.SaveChangesAsync(ct);
+
+        return new AuthTokenResponse(
+            accessToken,
+            accessExp,
+            newRefreshRaw,
+            newRefreshExp,
+            MapCurrentUser(existing.User, deviceId: null, webSessionId: existing.WebSessionId));
+    }
+
+    public async Task WebLogoutAsync(Guid userId, Guid webSessionId, LogoutRequest? request, string? ipAddress, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+
+        var session = await _db.WebSessions
+            .FirstOrDefaultAsync(s => s.Id == webSessionId && s.UserId == userId, ct);
+
+        if (session is not null && session.IsActive)
+        {
+            session.IsActive = false;
+            session.RevokedAtUtc = now;
+        }
+
+        var tokens = await _db.RefreshTokens
+            .Where(t => t.UserId == userId && t.WebSessionId == webSessionId && t.RevokedAtUtc == null)
+            .ToListAsync(ct);
+
+        foreach (var t in tokens)
+        {
+            t.RevokedAtUtc = now;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request?.RefreshToken))
+        {
+            var hash = _jwt.HashToken(request.RefreshToken);
+            var matched = await _db.RefreshTokens
+                .FirstOrDefaultAsync(t => t.TokenHash == hash && t.UserId == userId && t.RevokedAtUtc == null, ct);
+            if (matched is not null)
+            {
+                matched.RevokedAtUtc = now;
+            }
+        }
+
+        var companyId = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.CompanyId).FirstOrDefaultAsync(ct);
+        await _db.SaveChangesAsync(ct);
+        _revocationCache.InvalidateUser(userId);
+        await _audit.LogAsync(userId, "WEB_LOGOUT", "WebSession", webSessionId.ToString(), null, null, ipAddress, ct, companyId);
     }
 
     /// <summary>
@@ -595,6 +880,7 @@ public sealed class AuthService
         var now = _clock.UtcNow;
         var challenge = await _db.AuthChallenges
             .Include(c => c.User)
+            .ThenInclude(u => u.Company)
             .Include(c => c.Device)
             .FirstOrDefaultAsync(c => c.Id == challengeId && c.UserId == userId && c.DeviceId == deviceId, ct)
             ?? throw AppException.Unauthorized(ErrorCodes.ChallengeNotFound, "Challenge not found.");
@@ -619,6 +905,8 @@ public sealed class AuthService
             throw AppException.Forbidden(ErrorCodes.AccountInactive, "Account is deactivated.");
         }
 
+        EnsureCompanyActive(challenge.User.Company);
+
         if (!challenge.Device.IsActive)
         {
             throw AppException.Unauthorized(ErrorCodes.DeviceRevoked, "Device is revoked.");
@@ -642,6 +930,7 @@ public sealed class AuthService
     }
 
     private async Task<AuthChallenge> CreateChallengeEntityAsync(
+        Guid companyId,
         Guid userId,
         Guid deviceId,
         ChallengePurpose purpose,
@@ -651,6 +940,7 @@ public sealed class AuthService
         var challenge = new AuthChallenge
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             UserId = userId,
             DeviceId = deviceId,
             Nonce = _jwt.GenerateSecureRandomToken(32),
@@ -665,21 +955,25 @@ public sealed class AuthService
     }
 
     private async Task<(string RawToken, DateTime ExpiresAtUtc)> IssueRefreshTokenAsync(
+        Guid? companyId,
         Guid userId,
-        Guid deviceId,
+        Guid? deviceId,
+        Guid? webSessionId,
         Guid familyId,
         DateTime now,
         CancellationToken ct)
     {
-        var (raw, exp, entity) = CreateRefreshTokenEntity(userId, deviceId, familyId, now);
+        var (raw, exp, entity) = CreateRefreshTokenEntity(companyId, userId, deviceId, webSessionId, familyId, now);
         _db.RefreshTokens.Add(entity);
         await Task.CompletedTask;
         return (raw, exp);
     }
 
     private (string RawToken, DateTime ExpiresAtUtc, RefreshToken Entity) CreateRefreshTokenEntity(
+        Guid? companyId,
         Guid userId,
-        Guid deviceId,
+        Guid? deviceId,
+        Guid? webSessionId,
         Guid familyId,
         DateTime now)
     {
@@ -688,8 +982,10 @@ public sealed class AuthService
         var entity = new RefreshToken
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             UserId = userId,
             DeviceId = deviceId,
+            WebSessionId = webSessionId,
             TokenHash = _jwt.HashToken(raw),
             FamilyId = familyId,
             CreatedAtUtc = now,
@@ -707,6 +1003,16 @@ public sealed class AuthService
         foreach (var token in activeTokens)
         {
             token.RevokedAtUtc = now;
+        }
+
+        var activeWebSessions = await _db.WebSessions
+            .Where(s => s.UserId == userId && s.IsActive)
+            .ToListAsync(ct);
+
+        foreach (var ws in activeWebSessions)
+        {
+            ws.IsActive = false;
+            ws.RevokedAtUtc = now;
         }
 
         var unusedChallenges = await _db.AuthChallenges
@@ -729,6 +1035,44 @@ public sealed class AuthService
         _revocationCache.InvalidateUser(userId);
     }
 
+    private static void EnsureCompanyActive(Company? company)
+    {
+        if (company is null)
+        {
+            throw AppException.Forbidden(ErrorCodes.Forbidden, "Company context not found.");
+        }
+
+        switch (company.Status)
+        {
+            case CompanyStatus.Active:
+                return;
+            case CompanyStatus.Pending:
+                throw AppException.Forbidden(ErrorCodes.CompanyPending, "Company registration is still pending approval.");
+            case CompanyStatus.Suspended:
+                throw AppException.Forbidden(ErrorCodes.CompanySuspended, "This company account is currently suspended.");
+            case CompanyStatus.Deactivated:
+                throw AppException.Forbidden(ErrorCodes.CompanyDeactivated, "This company account has been deactivated.");
+            default:
+                throw AppException.Forbidden(ErrorCodes.Forbidden, "Company account is not active.");
+        }
+    }
+
+    private static CurrentUserDto MapCurrentUser(User user, Guid? deviceId, Guid? webSessionId)
+    {
+        return new CurrentUserDto(
+            user.Id,
+            user.FullName,
+            user.Email,
+            user.Phone,
+            user.Role,
+            user.JobTitle,
+            deviceId,
+            user.CompanyId,
+            user.Company?.Name,
+            user.AdminTier,
+            webSessionId);
+    }
+
     private static void EnsureNotLockedOut(User user, DateTime now)
     {
         if (user.LockoutEndUtc.HasValue && user.LockoutEndUtc.Value > now)
@@ -747,7 +1091,7 @@ public sealed class AuthService
         }
 
         await _db.SaveChangesAsync(ct);
-        await _audit.LogAsync(user.Id, auditAction, "User", user.Id.ToString(), null, new { user.LockoutEndUtc }, ipAddress, ct);
+        await _audit.LogAsync(user.Id, auditAction, "User", user.Id.ToString(), null, new { user.LockoutEndUtc }, ipAddress, ct, user.CompanyId);
     }
 
     private async Task ResetFailedAttemptsIfNeededAsync(User user, CancellationToken ct)

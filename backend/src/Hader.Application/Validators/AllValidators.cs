@@ -1,6 +1,7 @@
 using FluentValidation;
 using Hader.Application.DTOs;
 using Hader.Application.Services;
+using Hader.Domain.Enums;
 
 namespace Hader.Application.Validators;
 
@@ -84,7 +85,8 @@ public sealed class CreateEmployeeRequestValidator : AbstractValidator<CreateEmp
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
         RuleFor(x => x.Phone).MaximumLength(30);
-        RuleFor(x => x.Role).IsInEnum();
+        RuleFor(x => x.Role).Equal(UserRole.Employee)
+            .WithMessage("Company administrators can only create Employee accounts.");
         RuleFor(x => x.JobTitle).MaximumLength(100);
         RuleFor(x => x.TemporaryPassword).StrongPassword();
     }
@@ -97,7 +99,8 @@ public sealed class UpdateEmployeeRequestValidator : AbstractValidator<UpdateEmp
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
         RuleFor(x => x.Phone).MaximumLength(30);
-        RuleFor(x => x.Role).IsInEnum();
+        RuleFor(x => x.Role).Equal(UserRole.Employee)
+            .WithMessage("Company administrators can only manage Employee accounts.");
         RuleFor(x => x.JobTitle).MaximumLength(100);
     }
 }

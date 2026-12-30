@@ -3,6 +3,8 @@ namespace Hader.Domain.Entities;
 public sealed class Announcement
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
     public bool IsPinned { get; set; }
@@ -21,6 +23,8 @@ public sealed class Announcement
 public sealed class AnnouncementRead
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public Guid AnnouncementId { get; set; }
     public Announcement Announcement { get; set; } = null!;
     public Guid UserId { get; set; }

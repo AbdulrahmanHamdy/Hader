@@ -1990,6 +1990,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'مسح'**
   String get clearTimeLabel;
+
+  /// No description provided for @errCompanySuspended.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تعليق حساب الشركة مؤقتاً. تواصل مع إدارة المنصة.'**
+  String get errCompanySuspended;
+
+  /// No description provided for @errCompanyDeactivated.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إيقاف حساب الشركة.'**
+  String get errCompanyDeactivated;
+
+  /// No description provided for @errCompanyPending.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب تسجيل الشركة قيد المراجعة ولم يتم تفعيله بعد.'**
+  String get errCompanyPending;
+
+  /// No description provided for @errWebOnlyRole.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسابات إدارة المنصة تستخدم لوحة التحكم عبر الويب فقط.'**
+  String get errWebOnlyRole;
+
+  /// No description provided for @errAdminLimitReached.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل شركة لها حسابا إدارة فقط ولا يمكن إنشاء حساب إدارة إضافي.'**
+  String get errAdminLimitReached;
 }
 
 class _AppLocalizationsDelegate

@@ -2,7 +2,9 @@ namespace Hader.Domain.Entities;
 
 public sealed class CompanySettings
 {
-    public int Id { get; set; } = 1;
+    public int Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public string CompanyName { get; set; } = "Hader Company";
     public decimal OfficeLatitude { get; set; } = 30.044420m;
     public decimal OfficeLongitude { get; set; } = 31.235712m;
@@ -42,6 +44,8 @@ public sealed class CompanySettings
 public sealed class Holiday
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public DateOnly Date { get; set; }
     public string Name { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }

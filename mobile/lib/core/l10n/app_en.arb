@@ -316,5 +316,10 @@
   "selectEmployeeLabel": "Employee",
   "requestApprovedMsg": "Request approved",
   "requestRejectedMsg": "Request rejected",
-  "clearTimeLabel": "Clear"
+  "clearTimeLabel": "Clear",
+  "errCompanySuspended": "Your company account is currently suspended. Contact platform support.",
+  "errCompanyDeactivated": "Your company account has been deactivated.",
+  "errCompanyPending": "Company registration is still pending approval.",
+  "errWebOnlyRole": "Platform Super Admin accounts must sign in through the web portal.",
+  "errAdminLimitReached": "Each company is limited to two administrator accounts."
 }

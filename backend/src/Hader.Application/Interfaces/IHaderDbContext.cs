@@ -5,8 +5,11 @@ namespace Hader.Application.Interfaces;
 
 public interface IHaderDbContext
 {
+    DbSet<Company> Companies { get; }
+    DbSet<CompanyRegistrationRequest> CompanyRegistrationRequests { get; }
     DbSet<User> Users { get; }
     DbSet<Device> Devices { get; }
+    DbSet<WebSession> WebSessions { get; }
     DbSet<AuthChallenge> AuthChallenges { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<RecoveryCode> RecoveryCodes { get; }
@@ -33,4 +36,6 @@ public interface IHaderDbContext
     /// Returns true if exactly one row was updated.
     /// </summary>
     Task<bool> TryConsumeChallengeAsync(Guid challengeId, Guid userId, Guid deviceId, DateTime utcNow, CancellationToken cancellationToken = default);
+
+    Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
 }

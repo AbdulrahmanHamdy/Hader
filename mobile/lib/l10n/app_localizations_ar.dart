@@ -1015,4 +1015,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get clearTimeLabel => 'مسح';
+
+  @override
+  String get errCompanySuspended =>
+      'تم تعليق حساب الشركة مؤقتاً. تواصل مع إدارة المنصة.';
+
+  @override
+  String get errCompanyDeactivated => 'تم إيقاف حساب الشركة.';
+
+  @override
+  String get errCompanyPending =>
+      'طلب تسجيل الشركة قيد المراجعة ولم يتم تفعيله بعد.';
+
+  @override
+  String get errWebOnlyRole =>
+      'حسابات إدارة المنصة تستخدم لوحة التحكم عبر الويب فقط.';
+
+  @override
+  String get errAdminLimitReached =>
+      'كل شركة لها حسابا إدارة فقط ولا يمكن إنشاء حساب إدارة إضافي.';
 }

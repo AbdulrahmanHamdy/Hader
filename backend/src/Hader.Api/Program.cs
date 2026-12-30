@@ -30,8 +30,28 @@ builder.Services.AddOptions<JwtOptions>()
     .ValidateOnStart();
 
 builder.Services.Configure<SeedAdminOptions>(builder.Configuration.GetSection(SeedAdminOptions.SectionName));
+builder.Services.Configure<SeedPlatformAdminOptions>(builder.Configuration.GetSection(SeedPlatformAdminOptions.SectionName));
 builder.Services.Configure<FirebaseOptions>(builder.Configuration.GetSection(FirebaseOptions.SectionName));
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
 builder.Services.AddHttpClient<IPushNotificationSender, FcmPushNotificationSender>();
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ITenantContext, HttpContextTenantContext>();
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("HaderWeb", policy =>
+    {
+        var origins = allowedOrigins.Length > 0
+            ? allowedOrigins
+            : ["http://localhost:5173", "http://127.0.0.1:5173"];
+
+        policy.WithOrigins(origins)
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
 
 builder.Services.AddApplication();
 
@@ -96,18 +116,43 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 if (tokenUse == TokenScopes.Access)
                 {
                     var userId = ctx.Principal?.TryGetUserId();
-                    var deviceId = ctx.Principal?.TryGetDeviceId();
-                    if (!userId.HasValue || !deviceId.HasValue)
+                    if (!userId.HasValue)
                     {
-                        ctx.Fail("Missing user or device claims.");
+                        ctx.Fail("Missing user claim.");
                         return;
                     }
 
                     var cache = ctx.HttpContext.RequestServices.GetRequiredService<IRevocationCache>();
+                    var sessionType = ctx.Principal?.GetSessionType();
+
+                    if (sessionType == SessionTypes.Web)
+                    {
+                        var webSessionId = ctx.Principal?.TryGetWebSessionId();
+                        if (!webSessionId.HasValue)
+                        {
+                            ctx.Fail("Missing web session claim.");
+                            return;
+                        }
+
+                        var activeWeb = await cache.IsWebSessionActiveAsync(userId.Value, webSessionId.Value, ctx.HttpContext.RequestAborted);
+                        if (!activeWeb)
+                        {
+                            ctx.Fail("Web session or company has been revoked or suspended.");
+                        }
+                        return;
+                    }
+
+                    var deviceId = ctx.Principal?.TryGetDeviceId();
+                    if (!deviceId.HasValue)
+                    {
+                        ctx.Fail("Missing device claim.");
+                        return;
+                    }
+
                     var active = await cache.IsSessionActiveAsync(userId.Value, deviceId.Value, ctx.HttpContext.RequestAborted);
                     if (!active)
                     {
-                        ctx.Fail("User or device session has been revoked.");
+                        ctx.Fail("User, device, or company session has been revoked or suspended.");
                     }
                 }
             }
@@ -118,17 +163,34 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AuthPolicies.AuthenticatedAccess, policy =>
         policy.RequireAuthenticatedUser()
-              .RequireClaim("token_use", TokenScopes.Access));
+              .RequireClaim("token_use", TokenScopes.Access)
+              .RequireClaim("company_id"));
+
+    options.AddPolicy(AuthPolicies.MobileAuthenticatedAccess, policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireClaim("token_use", TokenScopes.Access)
+              .RequireClaim("session_type", SessionTypes.Mobile)
+              .RequireClaim("company_id"));
 
     options.AddPolicy(AuthPolicies.EmployeeOnly, policy =>
         policy.RequireAuthenticatedUser()
               .RequireClaim("token_use", TokenScopes.Access)
+              .RequireClaim("session_type", SessionTypes.Mobile)
+              .RequireClaim("company_id")
               .RequireRole("Employee"));
 
     options.AddPolicy(AuthPolicies.AdminOnly, policy =>
         policy.RequireAuthenticatedUser()
               .RequireClaim("token_use", TokenScopes.Access)
+              .RequireClaim("company_id")
               .RequireRole("Admin"));
+
+    options.AddPolicy(AuthPolicies.PlatformSuperAdminOnly, policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireClaim("token_use", TokenScopes.Access)
+              .RequireClaim("session_type", SessionTypes.Web)
+              .RequireRole("PlatformSuperAdmin")
+              .RequireAssertion(ctx => !ctx.User.HasClaim(c => c.Type == "company_id")));
 
     options.AddPolicy(AuthPolicies.OnboardingChangePassword, policy =>
         policy.RequireAuthenticatedUser()
@@ -249,6 +311,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
+app.UseCors("HaderWeb");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

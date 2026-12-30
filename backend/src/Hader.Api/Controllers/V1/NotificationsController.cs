@@ -43,6 +43,7 @@ public sealed class NotificationsController : ControllerBase
     }
 
     [HttpPut("push-token")]
+    [Authorize(Policy = AuthPolicies.MobileAuthenticatedAccess)]
     public async Task<IActionResult> RegisterPushToken(
         [FromBody] RegisterPushTokenRequest request,
         [FromServices] IValidator<RegisterPushTokenRequest> validator,

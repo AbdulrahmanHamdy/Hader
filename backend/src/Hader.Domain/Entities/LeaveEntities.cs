@@ -5,6 +5,8 @@ namespace Hader.Domain.Entities;
 public sealed class LeaveRequest
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
     public LeaveType Type { get; set; }
@@ -35,6 +37,8 @@ public sealed class LeaveRequest
 public sealed class LeaveBalance
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
     public int Year { get; set; }

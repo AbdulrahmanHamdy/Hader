@@ -11,6 +11,7 @@ namespace Hader.Application.Services;
 public sealed class LeaveService
 {
     private readonly IHaderDbContext _db;
+    private readonly ITenantContext _tenant;
     private readonly IDateTimeProvider _clock;
     private readonly IPrivateFileStorage _files;
     private readonly IAuditLogger _audit;
@@ -18,12 +19,14 @@ public sealed class LeaveService
 
     public LeaveService(
         IHaderDbContext db,
+        ITenantContext tenant,
         IDateTimeProvider clock,
         IPrivateFileStorage files,
         IAuditLogger audit,
         NotificationService notifications)
     {
         _db = db;
+        _tenant = tenant;
         _clock = clock;
         _files = files;
         _audit = audit;
@@ -32,15 +35,16 @@ public sealed class LeaveService
 
     public async Task<LeaveBalanceDto> GetMyBalanceAsync(Guid userId, int? year, CancellationToken ct)
     {
-        var settings = await GetSettingsAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsAsync(companyId, ct);
         var targetYear = year ?? AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId).Year;
 
-        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct)
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Id == userId, ct)
             ?? throw AppException.NotFound("User not found.");
 
         var balance = await _db.LeaveBalances
             .AsNoTracking()
-            .FirstOrDefaultAsync(b => b.UserId == userId && b.Year == targetYear, ct);
+            .FirstOrDefaultAsync(b => b.CompanyId == companyId && b.UserId == userId && b.Year == targetYear, ct);
 
         return MapBalance(user, targetYear, balance);
     }
@@ -52,11 +56,12 @@ public sealed class LeaveService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
         var query = _db.LeaveRequests
             .AsNoTracking()
             .Include(r => r.User)
-            .Where(r => r.UserId == userId);
+            .Where(r => r.CompanyId == companyId && r.UserId == userId);
 
         if (status.HasValue)
         {
@@ -81,19 +86,20 @@ public sealed class LeaveService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
-        var settings = await GetSettingsAsync(ct);
-        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct)
+        var settings = await GetSettingsAsync(companyId, ct);
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Id == userId, ct)
             ?? throw AppException.NotFound("User not found.");
 
-        await EnsureNoOverlapAsync(userId, request.Type, request.StartDate, request.EndDate, excludeId: null, ct);
+        await EnsureNoOverlapAsync(companyId, userId, request.Type, request.StartDate, request.EndDate, excludeId: null, ct);
 
         decimal deductedDays = 0;
         if (IsDateBasedLeave(request.Type))
         {
             var holidayDates = (await _db.Holidays
                 .AsNoTracking()
-                .Where(h => h.Date >= request.StartDate && h.Date <= request.EndDate)
+                .Where(h => h.CompanyId == companyId && h.Date >= request.StartDate && h.Date <= request.EndDate)
                 .Select(h => h.Date)
                 .ToListAsync(ct))
                 .ToHashSet();
@@ -115,7 +121,7 @@ public sealed class LeaveService
             {
                 var balance = await _db.LeaveBalances
                     .AsNoTracking()
-                    .FirstOrDefaultAsync(b => b.UserId == userId && b.Year == request.StartDate.Year, ct);
+                    .FirstOrDefaultAsync(b => b.CompanyId == companyId && b.UserId == userId && b.Year == request.StartDate.Year, ct);
 
                 EnsureSufficientBalance(request.Type, balance, deductedDays);
             }
@@ -130,6 +136,7 @@ public sealed class LeaveService
         var entity = new LeaveRequest
         {
             Id = Guid.NewGuid(),
+            CompanyId = companyId,
             UserId = userId,
             Type = request.Type,
             Status = RequestStatus.Pending,
@@ -164,9 +171,11 @@ public sealed class LeaveService
             null,
             new { entity.Type, entity.StartDate, entity.EndDate, entity.PermissionMinutes, entity.DeductedDays },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         await _notifications.NotifyAdminsAsync(
+            companyId,
             NotificationType.LeaveSubmitted,
             "New Leave Request",
             "A new leave or permission request is awaiting review.",
@@ -184,9 +193,10 @@ public sealed class LeaveService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var entity = await _db.LeaveRequests
             .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.Id == requestId && r.UserId == userId, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Id == requestId && r.UserId == userId, ct)
             ?? throw AppException.NotFound("Leave request not found.");
 
         if (entity.Status != RequestStatus.Pending)
@@ -200,7 +210,7 @@ public sealed class LeaveService
         entity.Version++;
 
         await SaveWithConcurrencyCheckAsync(ct);
-        await _audit.LogAsync(userId, "LEAVE_REQUEST_CANCELLED", "LeaveRequest", entity.Id.ToString(), null, null, ipAddress, ct);
+        await _audit.LogAsync(userId, "LEAVE_REQUEST_CANCELLED", "LeaveRequest", entity.Id.ToString(), null, null, ipAddress, ct, companyId);
 
         return MapRequest(entity);
     }
@@ -211,9 +221,10 @@ public sealed class LeaveService
         Guid requestId,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var entity = await _db.LeaveRequests
             .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == requestId, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Id == requestId, ct)
             ?? throw AppException.NotFound("Leave request not found.");
 
         if (!isAdmin && entity.UserId != actorId)
@@ -242,11 +253,12 @@ public sealed class LeaveService
         int pageSize,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
         var query = _db.LeaveRequests
             .AsNoTracking()
             .Include(r => r.User)
-            .AsQueryable();
+            .Where(r => r.CompanyId == companyId);
 
         if (employeeId.HasValue)
         {
@@ -290,10 +302,11 @@ public sealed class LeaveService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var entity = await _db.LeaveRequests
             .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.Id == requestId, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Id == requestId, ct)
             ?? throw AppException.NotFound("Leave request not found.");
 
         if (entity.Status != RequestStatus.Pending)
@@ -301,12 +314,12 @@ public sealed class LeaveService
             throw AppException.Conflict(ErrorCodes.ConcurrencyConflict, "This leave request has already been processed.");
         }
 
-        await EnsureNoOverlapAsync(entity.UserId, entity.Type, entity.StartDate, entity.EndDate, excludeId: entity.Id, ct);
+        await EnsureNoOverlapAsync(companyId, entity.UserId, entity.Type, entity.StartDate, entity.EndDate, excludeId: entity.Id, ct);
 
         if (entity.Type is LeaveType.AnnualLeave or LeaveType.SickLeave)
         {
             var balance = await _db.LeaveBalances
-                .FirstOrDefaultAsync(b => b.UserId == entity.UserId && b.Year == entity.StartDate.Year, ct);
+                .FirstOrDefaultAsync(b => b.CompanyId == companyId && b.UserId == entity.UserId && b.Year == entity.StartDate.Year, ct);
 
             EnsureSufficientBalance(entity.Type, balance, entity.DeductedDays);
 
@@ -332,7 +345,7 @@ public sealed class LeaveService
 
         if (entity.Type == LeaveType.LateArrivalPermission)
         {
-            await RecalculateAttendanceLateMinutesAsync(entity.UserId, entity.StartDate, ct);
+            await RecalculateAttendanceLateMinutesAsync(companyId, entity.UserId, entity.StartDate, ct);
         }
 
         await _audit.LogAsync(
@@ -343,9 +356,11 @@ public sealed class LeaveService
             new { Status = RequestStatus.Pending },
             new { Status = RequestStatus.Approved, entity.DeductedDays },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         await _notifications.NotifyUserAsync(
+            companyId,
             entity.UserId,
             NotificationType.LeaveReviewed,
             "Leave Request Approved",
@@ -364,10 +379,11 @@ public sealed class LeaveService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var entity = await _db.LeaveRequests
             .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.Id == requestId, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Id == requestId, ct)
             ?? throw AppException.NotFound("Leave request not found.");
 
         if (entity.Status != RequestStatus.Pending)
@@ -391,9 +407,11 @@ public sealed class LeaveService
             new { Status = RequestStatus.Pending },
             new { Status = RequestStatus.Rejected, entity.RejectionReason },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         await _notifications.NotifyUserAsync(
+            companyId,
             entity.UserId,
             NotificationType.LeaveReviewed,
             "Leave Request Updated",
@@ -412,10 +430,11 @@ public sealed class LeaveService
         string? ipAddress,
         CancellationToken ct)
     {
+        var companyId = _tenant.RequireCompanyId();
         var now = _clock.UtcNow;
         var entity = await _db.LeaveRequests
             .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.Id == requestId, ct)
+            .FirstOrDefaultAsync(r => r.CompanyId == companyId && r.Id == requestId, ct)
             ?? throw AppException.NotFound("Leave request not found.");
 
         if (entity.Status != RequestStatus.Approved)
@@ -426,7 +445,7 @@ public sealed class LeaveService
         if (entity.Type is LeaveType.AnnualLeave or LeaveType.SickLeave)
         {
             var balance = await _db.LeaveBalances
-                .FirstOrDefaultAsync(b => b.UserId == entity.UserId && b.Year == entity.StartDate.Year, ct);
+                .FirstOrDefaultAsync(b => b.CompanyId == companyId && b.UserId == entity.UserId && b.Year == entity.StartDate.Year, ct);
 
             if (balance is not null)
             {
@@ -457,7 +476,7 @@ public sealed class LeaveService
 
         if (entity.Type == LeaveType.LateArrivalPermission)
         {
-            await RecalculateAttendanceLateMinutesAsync(entity.UserId, entity.StartDate, ct);
+            await RecalculateAttendanceLateMinutesAsync(companyId, entity.UserId, entity.StartDate, ct);
         }
 
         await _audit.LogAsync(
@@ -468,7 +487,8 @@ public sealed class LeaveService
             new { Status = RequestStatus.Approved },
             new { Status = RequestStatus.Cancelled, RestoredDays = entity.DeductedDays, Reason = reason },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapRequest(entity);
     }
@@ -479,13 +499,14 @@ public sealed class LeaveService
         int pageSize,
         CancellationToken ct)
     {
-        var settings = await GetSettingsAsync(ct);
+        var companyId = _tenant.RequireCompanyId();
+        var settings = await GetSettingsAsync(companyId, ct);
         var targetYear = year ?? AttendanceTimeCalculator.GetWorkDate(_clock.UtcNow, settings.TimeZoneId).Year;
         var (normPage, normSize) = PaginationDefaults.Normalize(page, pageSize);
 
         var query = _db.Users
             .AsNoTracking()
-            .Where(u => u.Role == UserRole.Employee)
+            .Where(u => u.CompanyId == companyId && u.Role == UserRole.Employee)
             .OrderBy(u => u.FullName);
 
         var total = await query.CountAsync(ct);
@@ -497,7 +518,7 @@ public sealed class LeaveService
         var empIds = employees.Select(e => e.Id).ToList();
         var balances = await _db.LeaveBalances
             .AsNoTracking()
-            .Where(b => b.Year == targetYear && empIds.Contains(b.UserId))
+            .Where(b => b.CompanyId == companyId && b.Year == targetYear && empIds.Contains(b.UserId))
             .ToDictionaryAsync(b => b.UserId, ct);
 
         var items = employees.Select(e =>
@@ -522,12 +543,14 @@ public sealed class LeaveService
             throw AppException.BadRequest(ErrorCodes.ValidationError, "Invalid year.");
         }
 
-        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct)
+        var companyId = _tenant.RequireCompanyId();
+        var user = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Role == UserRole.Employee && u.Id == userId, ct)
             ?? throw AppException.NotFound("Employee not found.");
 
         var now = _clock.UtcNow;
         var balance = await _db.LeaveBalances
-            .FirstOrDefaultAsync(b => b.UserId == userId && b.Year == year, ct);
+            .FirstOrDefaultAsync(b => b.CompanyId == companyId && b.UserId == userId && b.Year == year, ct);
 
         object? oldVal = null;
         if (balance is null)
@@ -535,6 +558,7 @@ public sealed class LeaveService
             balance = new LeaveBalance
             {
                 Id = Guid.NewGuid(),
+                CompanyId = companyId,
                 UserId = userId,
                 Year = year,
                 AnnualTotalDays = request.AnnualTotalDays,
@@ -571,12 +595,14 @@ public sealed class LeaveService
             oldVal,
             new { userId, year, balance.AnnualTotalDays, balance.SickTotalDays },
             ipAddress,
-            ct);
+            ct,
+            companyId);
 
         return MapBalance(user, year, balance);
     }
 
     private async Task EnsureNoOverlapAsync(
+        Guid companyId,
         Guid userId,
         LeaveType newType,
         DateOnly startDate,
@@ -588,6 +614,7 @@ public sealed class LeaveService
         var overlapping = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 r.UserId == userId &&
                 (excludeId == null || r.Id != excludeId.Value) &&
                 activeStatuses.Contains(r.Status) &&
@@ -617,19 +644,20 @@ public sealed class LeaveService
         }
     }
 
-    private async Task RecalculateAttendanceLateMinutesAsync(Guid userId, DateOnly workDate, CancellationToken ct)
+    private async Task RecalculateAttendanceLateMinutesAsync(Guid companyId, Guid userId, DateOnly workDate, CancellationToken ct)
     {
         var attendance = await _db.Attendances
-            .FirstOrDefaultAsync(a => a.UserId == userId && a.WorkDate == workDate, ct);
+            .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.UserId == userId && a.WorkDate == workDate, ct);
         if (attendance is null || !attendance.CheckInUtc.HasValue)
         {
             return;
         }
 
-        var settings = await GetSettingsAsync(ct);
+        var settings = await GetSettingsAsync(companyId, ct);
         var approvedPermMinutes = await _db.LeaveRequests
             .AsNoTracking()
             .Where(r =>
+                r.CompanyId == companyId &&
                 r.UserId == userId &&
                 r.Type == LeaveType.LateArrivalPermission &&
                 r.Status == RequestStatus.Approved &&
@@ -659,9 +687,9 @@ public sealed class LeaveService
         }
     }
 
-    private async Task<CompanySettings> GetSettingsAsync(CancellationToken ct)
+    private async Task<CompanySettings> GetSettingsAsync(Guid companyId, CancellationToken ct)
     {
-        return await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct)
+        return await _db.CompanySettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct)
             ?? throw AppException.NotFound("Company settings have not been initialized.");
     }
 

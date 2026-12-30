@@ -49,6 +49,7 @@ public static class DependencyInjection
             new HttpClient(),
             sp.GetRequiredService<IOptions<FirebaseOptions>>(),
             sp.GetRequiredService<ILogger<FcmPushNotificationSender>>()));
+        services.TryAddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddScoped<DatabaseSeeder>();
 
         return services;

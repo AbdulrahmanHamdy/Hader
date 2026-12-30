@@ -62,4 +62,13 @@ public sealed record CurrentUserDto(
     string? Phone,
     UserRole Role,
     string? JobTitle,
-    Guid DeviceId);
+    Guid? DeviceId,
+    Guid? CompanyId = null,
+    string? CompanyName = null,
+    AdminTier? AdminTier = null,
+    Guid? WebSessionId = null);
+
+public sealed record WebLoginResponse(
+    string NextStep,
+    string? OnboardingToken = null,
+    AuthTokenResponse? Session = null);

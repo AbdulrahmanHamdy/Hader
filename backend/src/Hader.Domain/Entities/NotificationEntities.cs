@@ -5,6 +5,8 @@ namespace Hader.Domain.Entities;
 public sealed class Notification
 {
     public Guid Id { get; set; }
+    public Guid? CompanyId { get; set; }
+    public Company? Company { get; set; }
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
     public NotificationType Type { get; set; }
@@ -20,6 +22,8 @@ public sealed class Notification
 public sealed class PushToken
 {
     public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
     public Guid DeviceId { get; set; }

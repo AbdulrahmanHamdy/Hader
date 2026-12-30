@@ -1020,4 +1020,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearTimeLabel => 'Clear';
+
+  @override
+  String get errCompanySuspended =>
+      'Your company account is currently suspended. Contact platform support.';
+
+  @override
+  String get errCompanyDeactivated =>
+      'Your company account has been deactivated.';
+
+  @override
+  String get errCompanyPending =>
+      'Company registration is still pending approval.';
+
+  @override
+  String get errWebOnlyRole =>
+      'Platform Super Admin accounts must sign in through the web portal.';
+
+  @override
+  String get errAdminLimitReached =>
+      'Each company is limited to two administrator accounts.';
 }

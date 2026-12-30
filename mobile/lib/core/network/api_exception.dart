@@ -70,6 +70,11 @@ class ApiException implements Exception {
       'CONCURRENCY_CONFLICT' => l10n.errConcurrencyConflict,
       'CORRECTION_WINDOW_EXPIRED' => l10n.errCorrectionWindow,
       'PENDING_CORRECTION_EXISTS' => l10n.errPendingCorrectionExists,
+      'COMPANY_SUSPENDED' => l10n.errCompanySuspended,
+      'COMPANY_DEACTIVATED' => l10n.errCompanyDeactivated,
+      'COMPANY_PENDING' => l10n.errCompanyPending,
+      'WEB_ONLY_ROLE' => l10n.errWebOnlyRole,
+      'ADMIN_LIMIT_REACHED' => l10n.errAdminLimitReached,
       'VALIDATION_ERROR' => message,
       _ => message.isNotEmpty ? message : l10n.errUnknown,
     };
