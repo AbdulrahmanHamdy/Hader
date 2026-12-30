@@ -1,3 +1,12 @@
+const rawApiUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/+$/, '');
+const normalizedApiUrl = rawApiUrl
+  ? rawApiUrl.startsWith('ttps://')
+    ? `h${rawApiUrl}`
+    : /^https?:\/\//i.test(rawApiUrl)
+      ? rawApiUrl
+      : `https://${rawApiUrl}`
+  : '';
+
 export const WEB_CONFIG = {
-  apiBaseUrl: (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || 'https://hadeer.runasp.net',
+  apiBaseUrl: normalizedApiUrl || 'https://hadeer.runasp.net',
 };
