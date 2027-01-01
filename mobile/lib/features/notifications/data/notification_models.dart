@@ -1,3 +1,5 @@
+import 'package:hader_mobile/core/time/company_time.dart';
+
 enum AppNotificationType {
   leaveSubmitted('LeaveSubmitted'),
   leaveReviewed('LeaveReviewed'),
@@ -62,10 +64,8 @@ class NotificationItem {
       referenceType: json['referenceType'] as String?,
       referenceId: json['referenceId'] as String?,
       isRead: (json['isRead'] as bool?) ?? false,
-      readAtUtc: json['readAtUtc'] != null
-          ? DateTime.parse(json['readAtUtc'] as String)
-          : null,
-      createdAtUtc: DateTime.parse(json['createdAtUtc'] as String),
+      readAtUtc: CompanyTime.tryParseUtc(json['readAtUtc']),
+      createdAtUtc: CompanyTime.parseUtc(json['createdAtUtc'] as String),
     );
   }
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/notifications/data/notification_models.dart';
 import 'package:hader_mobile/features/notifications/presentation/notification_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
-import 'package:intl/intl.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -36,7 +36,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final state = ref.watch(notificationControllerProvider);
     final notifier = ref.read(notificationControllerProvider.notifier);
     final theme = Theme.of(context);
-    final fmt = DateFormat('yyyy-MM-dd HH:mm');
 
     return Scaffold(
       appBar: AppBar(
@@ -150,7 +149,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         Text(item.body),
                         const SizedBox(height: 4),
                         Text(
-                          fmt.format(item.createdAtUtc.toLocal()),
+                          CompanyTime.formatDateTime(item.createdAtUtc),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.outline,
                           ),

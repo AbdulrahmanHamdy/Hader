@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/corrections/data/correction_models.dart';
 import 'package:hader_mobile/features/corrections/presentation/correction_controller.dart';
 import 'package:hader_mobile/features/leave/data/leave_models.dart';
@@ -240,13 +241,13 @@ class _EmployeeCorrectionsScreenState
 
                 DateTime? toUtc(TimeOfDay? t) => t == null
                     ? null
-                    : DateTime(
-                        workDate.year,
-                        workDate.month,
-                        workDate.day,
-                        t.hour,
-                        t.minute,
-                      ).toUtc();
+                    : CompanyTime.wallClockToUtc(
+                        year: workDate.year,
+                        month: workDate.month,
+                        day: workDate.day,
+                        hour: t.hour,
+                        minute: t.minute,
+                      );
 
                 final ok = await ref
                     .read(employeeCorrectionControllerProvider.notifier)
@@ -283,7 +284,7 @@ class _CorrectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     String fmtTime(DateTime? utc) =>
-        utc != null ? DateFormat.Hm().format(utc.toLocal()) : '--:--';
+        utc != null ? CompanyTime.formatTime(utc) : '--:--';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),

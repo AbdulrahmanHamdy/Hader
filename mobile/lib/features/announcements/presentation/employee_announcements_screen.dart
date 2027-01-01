@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/announcements/data/announcement_models.dart';
 import 'package:hader_mobile/features/announcements/presentation/announcement_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
-import 'package:intl/intl.dart';
 
 class EmployeeAnnouncementsScreen extends ConsumerStatefulWidget {
   const EmployeeAnnouncementsScreen({super.key});
@@ -46,7 +46,6 @@ class _EmployeeAnnouncementsScreenState
     final state = ref.watch(announcementControllerProvider);
     final notifier = ref.read(announcementControllerProvider.notifier);
     final theme = Theme.of(context);
-    final fmt = DateFormat('yyyy-MM-dd HH:mm');
 
     return Scaffold(
       appBar: AppBar(
@@ -125,7 +124,6 @@ class _EmployeeAnnouncementsScreenState
                 final item = state.items[index];
                 return _AnnouncementCard(
                   item: item,
-                  fmt: fmt,
                   l10n: l10n,
                   imageFuture: item.hasImage ? _getImageFuture(item.id) : null,
                   onMarkRead: item.isRead
@@ -143,14 +141,12 @@ class _EmployeeAnnouncementsScreenState
 
 class _AnnouncementCard extends StatelessWidget {
   final AnnouncementItem item;
-  final DateFormat fmt;
   final AppLocalizations l10n;
   final Future<Uint8List>? imageFuture;
   final VoidCallback? onMarkRead;
 
   const _AnnouncementCard({
     required this.item,
-    required this.fmt,
     required this.l10n,
     this.imageFuture,
     this.onMarkRead,
@@ -232,7 +228,7 @@ class _AnnouncementCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${item.createdByName} · ${fmt.format(item.createdAtUtc.toLocal())}',
+                      '${item.createdByName} · ${CompanyTime.formatDateTime(item.createdAtUtc)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.outline,
                       ),

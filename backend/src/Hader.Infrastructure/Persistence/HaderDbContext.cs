@@ -1,13 +1,43 @@
 using Hader.Application.Interfaces;
+using Hader.Application.Services;
 using Hader.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Hader.Infrastructure.Persistence;
 
 public sealed class HaderDbContext : DbContext, IHaderDbContext
 {
+    private sealed class UtcDateTimeConverter : ValueConverter<DateTime, DateTime>
+    {
+        public UtcDateTimeConverter()
+            : base(
+                v => AttendanceTimeCalculator.EnsureUtc(v),
+                v => DateTime.SpecifyKind(v, DateTimeKind.Utc))
+        {
+        }
+    }
+
+    private sealed class NullableUtcDateTimeConverter : ValueConverter<DateTime?, DateTime?>
+    {
+        public NullableUtcDateTimeConverter()
+            : base(
+                v => v.HasValue ? AttendanceTimeCalculator.EnsureUtc(v.Value) : v,
+                v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v)
+        {
+        }
+    }
+
     public HaderDbContext(DbContextOptions<HaderDbContext> options) : base(options)
     {
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // SQL Server datetime2 drops DateTimeKind, causing System.Text.Json to omit the 'Z' suffix on read.
+        // Force DateTimeKind.Utc for every persisted DateTime/DateTime? without altering column schemas.
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
     }
 
     public DbSet<Company> Companies => Set<Company>();

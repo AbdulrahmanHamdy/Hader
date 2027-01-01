@@ -1,3 +1,5 @@
+import 'package:hader_mobile/core/time/company_time.dart';
+
 class OfficeGeofence {
   final String companyName;
   final double latitude;
@@ -65,12 +67,8 @@ class AttendanceRecord {
     return AttendanceRecord(
       id: json['id'] as String,
       workDate: json['workDate'] as String,
-      checkInUtc: json['checkInUtc'] != null
-          ? DateTime.parse(json['checkInUtc'] as String)
-          : null,
-      checkOutUtc: json['checkOutUtc'] != null
-          ? DateTime.parse(json['checkOutUtc'] as String)
-          : null,
+      checkInUtc: CompanyTime.tryParseUtc(json['checkInUtc']),
+      checkOutUtc: CompanyTime.tryParseUtc(json['checkOutUtc']),
       checkInDistanceMeters: (json['checkInDistanceMeters'] as num?)?.toDouble(),
       checkOutDistanceMeters:
           (json['checkOutDistanceMeters'] as num?)?.toDouble(),
@@ -105,7 +103,7 @@ class AttendanceStatus {
 
   factory AttendanceStatus.fromJson(Map<String, dynamic> json) {
     return AttendanceStatus(
-      serverTimeUtc: DateTime.parse(json['serverTimeUtc'] as String),
+      serverTimeUtc: CompanyTime.parseUtc(json['serverTimeUtc'] as String),
       timeZoneId: json['timeZoneId'] as String,
       workDate: json['workDate'] as String,
       isHoliday: (json['isHoliday'] as bool?) ?? false,

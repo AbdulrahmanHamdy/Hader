@@ -59,6 +59,62 @@ public sealed class AttendanceTimeCalculatorTests
     }
 
     [Fact]
+    public void CairoWinter_1235Utc_ConvertsTo_1435Cairo_AndCalculatesWorkDateAndLateness()
+    {
+        var settings = CairoSettings();
+        // 2027-01-01 12:35 UTC == 14:35 Africa/Cairo (UTC+2); shift starts 09:00 Cairo (07:00 UTC) -> 335 min late
+        var checkInUtc = new DateTime(2027, 1, 1, 12, 35, 0, DateTimeKind.Utc);
+        var cairoTz = AttendanceTimeCalculator.ResolveTimeZone("Africa/Cairo");
+        var cairoLocal = TimeZoneInfo.ConvertTimeFromUtc(checkInUtc, cairoTz);
+
+        Assert.Equal(new DateTime(2027, 1, 1, 14, 35, 0), cairoLocal);
+        var workDate = AttendanceTimeCalculator.GetWorkDate(checkInUtc, "Africa/Cairo");
+        Assert.Equal(new DateOnly(2027, 1, 1), workDate);
+        Assert.Equal(335, AttendanceTimeCalculator.CalculateLateMinutes(checkInUtc, workDate, settings));
+    }
+
+    [Fact]
+    public void EgyptDst_SpringForwardAndFallBackTransitions_HandledCorrectly()
+    {
+        var settings = CairoSettings();
+        var cairoTz = AttendanceTimeCalculator.ResolveTimeZone("Africa/Cairo");
+
+        // Egypt DST 2026 spring-forward: last Friday of April (2026-04-24 00:00 -> 01:00, UTC+2 -> UTC+3)
+        var beforeSpringUtc = new DateTime(2026, 4, 23, 21, 59, 0, DateTimeKind.Utc); // 2026-04-23 23:59 +02
+        var atSpringUtc = new DateTime(2026, 4, 23, 22, 0, 0, DateTimeKind.Utc);     // 2026-04-24 01:00 +03
+
+        Assert.Equal(new DateOnly(2026, 4, 23), AttendanceTimeCalculator.GetWorkDate(beforeSpringUtc, "Africa/Cairo"));
+        Assert.Equal(new DateOnly(2026, 4, 24), AttendanceTimeCalculator.GetWorkDate(atSpringUtc, "Africa/Cairo"));
+
+        // Invalid wall-clock 00:30 on spring-forward advances safely past gap
+        var safeSpringStartUtc = AttendanceTimeCalculator.ConvertLocalToUtcSafe(
+            new DateOnly(2026, 4, 24), new TimeOnly(0, 30), cairoTz);
+        Assert.Equal(DateTimeKind.Utc, safeSpringStartUtc.Kind);
+        Assert.False(cairoTz.IsInvalidTime(TimeZoneInfo.ConvertTimeFromUtc(safeSpringStartUtc, cairoTz)));
+
+        // Egypt DST 2026 fall-back: last Thursday of October (2026-10-29 24:00 -> 23:00, UTC+3 -> UTC+2)
+        // Next morning 2026-10-30 09:00 Cairo is UTC+2 => 07:00 UTC (15m late at 07:15 -> within grace; 07:20 -> 20m late)
+        var fallNextDayOnTimeUtc = new DateTime(2026, 10, 30, 7, 15, 0, DateTimeKind.Utc);
+        var fallNextDayLateUtc = new DateTime(2026, 10, 30, 7, 20, 0, DateTimeKind.Utc);
+        Assert.Equal(0, AttendanceTimeCalculator.CalculateLateMinutes(fallNextDayOnTimeUtc, new DateOnly(2026, 10, 30), settings));
+        Assert.Equal(20, AttendanceTimeCalculator.CalculateLateMinutes(fallNextDayLateUtc, new DateOnly(2026, 10, 30), settings));
+    }
+
+    [Fact]
+    public void EnsureUtc_PreservesOffsetOnLocalAndTagsUnspecifiedAsUtc()
+    {
+        var unspecified = new DateTime(2027, 1, 1, 12, 35, 0, DateTimeKind.Unspecified);
+        var utc = AttendanceTimeCalculator.EnsureUtc(unspecified);
+        Assert.Equal(DateTimeKind.Utc, utc.Kind);
+        Assert.Equal(new DateTime(2027, 1, 1, 12, 35, 0, DateTimeKind.Utc), utc);
+
+        var local = new DateTime(2027, 1, 1, 12, 35, 0, DateTimeKind.Local);
+        var converted = AttendanceTimeCalculator.EnsureUtc(local);
+        Assert.Equal(DateTimeKind.Utc, converted.Kind);
+        Assert.Equal(local.ToUniversalTime(), converted);
+    }
+
+    [Fact]
     public void CountExpectedWorkingDays_ExcludesWeekendsAndHolidays()
     {
         // Sun 2026-12-06 to Thu 2026-12-10 = 5 weekdays, 1 holiday -> 4 working days

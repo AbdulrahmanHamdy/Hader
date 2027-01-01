@@ -1,3 +1,4 @@
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/auth/data/auth_models.dart';
 
 class DashboardStats {
@@ -69,7 +70,7 @@ class EmployeeListItem {
       isActive: json['isActive'] as bool,
       mustChangePassword: json['mustChangePassword'] as bool,
       hasActiveDevice: json['hasActiveDevice'] as bool,
-      createdAtUtc: DateTime.parse(json['createdAtUtc'] as String),
+      createdAtUtc: CompanyTime.parseUtc(json['createdAtUtc'] as String),
     );
   }
 }
@@ -92,7 +93,7 @@ class EmployeeDeviceInfo {
       id: json['id'] as String,
       platform: json['platform'] as String,
       model: json['model'] as String,
-      registeredAtUtc: DateTime.parse(json['registeredAtUtc'] as String),
+      registeredAtUtc: CompanyTime.parseUtc(json['registeredAtUtc'] as String),
     );
   }
 }
@@ -134,10 +135,8 @@ class EmployeeDetail {
       jobTitle: json['jobTitle'] as String?,
       isActive: json['isActive'] as bool,
       mustChangePassword: json['mustChangePassword'] as bool,
-      createdAtUtc: DateTime.parse(json['createdAtUtc'] as String),
-      updatedAtUtc: json['updatedAtUtc'] != null
-          ? DateTime.parse(json['updatedAtUtc'] as String)
-          : null,
+      createdAtUtc: CompanyTime.parseUtc(json['createdAtUtc'] as String),
+      updatedAtUtc: CompanyTime.tryParseUtc(json['updatedAtUtc']),
       activeDevice: json['activeDevice'] != null
           ? EmployeeDeviceInfo.fromJson(
               json['activeDevice'] as Map<String, dynamic>,
@@ -189,7 +188,7 @@ class CompanySettingsModel {
       weekendDays:
           (json['weekendDays'] as List<dynamic>).map((e) => e as int).toList(),
       timeZoneId: json['timeZoneId'] as String,
-      updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String),
+      updatedAtUtc: CompanyTime.parseUtc(json['updatedAtUtc'] as String),
       correctionMaxDaysBack:
           (json['correctionMaxDaysBack'] as num?)?.toInt() ?? 7,
     );
@@ -246,12 +245,8 @@ class AttendanceAdminItem {
       employeeName: json['employeeName'] as String,
       employeeEmail: json['employeeEmail'] as String,
       workDate: json['workDate'] as String,
-      checkInUtc: json['checkInUtc'] != null
-          ? DateTime.parse(json['checkInUtc'] as String)
-          : null,
-      checkOutUtc: json['checkOutUtc'] != null
-          ? DateTime.parse(json['checkOutUtc'] as String)
-          : null,
+      checkInUtc: CompanyTime.tryParseUtc(json['checkInUtc']),
+      checkOutUtc: CompanyTime.tryParseUtc(json['checkOutUtc']),
       lateMinutes: (json['lateMinutes'] as num?)?.toInt() ?? 0,
       workedMinutes: (json['workedMinutes'] as num?)?.toInt(),
       isManuallyEdited: (json['isManuallyEdited'] as bool?) ?? false,
@@ -314,12 +309,8 @@ class AttendanceDetail {
       employeeName: json['employeeName'] as String,
       employeeEmail: json['employeeEmail'] as String,
       workDate: json['workDate'] as String,
-      checkInUtc: json['checkInUtc'] != null
-          ? DateTime.parse(json['checkInUtc'] as String)
-          : null,
-      checkOutUtc: json['checkOutUtc'] != null
-          ? DateTime.parse(json['checkOutUtc'] as String)
-          : null,
+      checkInUtc: CompanyTime.tryParseUtc(json['checkInUtc']),
+      checkOutUtc: CompanyTime.tryParseUtc(json['checkOutUtc']),
       checkInLatitude: (json['checkInLatitude'] as num?)?.toDouble(),
       checkInLongitude: (json['checkInLongitude'] as num?)?.toDouble(),
       checkInAccuracyMeters: (json['checkInAccuracyMeters'] as num?)?.toDouble(),
@@ -334,9 +325,7 @@ class AttendanceDetail {
       workedMinutes: (json['workedMinutes'] as num?)?.toInt(),
       isManuallyEdited: (json['isManuallyEdited'] as bool?) ?? false,
       manualEditReason: json['manualEditReason'] as String?,
-      lastEditedAtUtc: json['lastEditedAtUtc'] != null
-          ? DateTime.parse(json['lastEditedAtUtc'] as String)
-          : null,
+      lastEditedAtUtc: CompanyTime.tryParseUtc(json['lastEditedAtUtc']),
       isMissingCheckOut: (json['isMissingCheckOut'] as bool?) ?? false,
     );
   }
@@ -416,7 +405,7 @@ class AuditLogItem {
       oldValue: json['oldValue'] as String?,
       newValue: json['newValue'] as String?,
       ipAddress: json['ipAddress'] as String?,
-      createdAtUtc: DateTime.parse(json['createdAtUtc'] as String),
+      createdAtUtc: CompanyTime.parseUtc(json['createdAtUtc'] as String),
     );
   }
 }

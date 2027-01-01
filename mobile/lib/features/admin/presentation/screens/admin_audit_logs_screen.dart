@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hader_mobile/core/network/api_exception.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/admin/data/admin_models.dart';
 import 'package:hader_mobile/features/admin/presentation/admin_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
-import 'package:intl/intl.dart';
 
 class AdminAuditLogsScreen extends ConsumerStatefulWidget {
   const AdminAuditLogsScreen({super.key});
@@ -87,7 +87,7 @@ class _AdminAuditLogsScreenState extends ConsumerState<AdminAuditLogsScreen> {
                           ),
                           subtitle: Text(
                             '${log.actorName ?? 'System'} • ${log.entity} • '
-                            '${DateFormat.yMd().add_Hm().format(log.createdAtUtc.toLocal())}',
+                            '${CompanyTime.formatDateTime(log.createdAtUtc)}',
                           ),
                           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                           expandedCrossAxisAlignment: CrossAxisAlignment.start,

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/corrections/data/correction_models.dart';
 import 'package:hader_mobile/features/corrections/presentation/correction_controller.dart';
 import 'package:hader_mobile/features/leave/data/leave_models.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
-import 'package:intl/intl.dart';
 
 class AdminCorrectionsScreen extends ConsumerStatefulWidget {
   final bool embedded;
@@ -229,7 +229,7 @@ class _AdminCorrectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     String fmt(DateTime? utc) =>
-        utc != null ? DateFormat.Hm().format(utc.toLocal()) : '--:--';
+        utc != null ? CompanyTime.formatTime(utc) : '--:--';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),

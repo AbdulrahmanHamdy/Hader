@@ -2,20 +2,20 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CalendarCheck, Edit3, Plus, RefreshCw } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
 import { apiRequest, ApiError } from '../../lib/apiClient';
-import type { AttendanceAdminListDto, EmployeeListItem, PagedResult } from '../../types/api';
+import {
+  companyInputToUtcIso,
+  DEFAULT_COMPANY_TIMEZONE,
+  formatCompanyTime,
+  toCompanyDateTimeInput,
+} from '../../lib/time';
+import type { AttendanceAdminListDto, CompanySettingsDto, EmployeeListItem, PagedResult } from '../../types/api';
 import { EmptyState, ErrorBanner, LoadingState, Modal, Pagination } from '../../components/UiComponents';
-
-function toLocalDateTimeInput(utcIso?: string | null): string {
-  if (!utcIso) return '';
-  const d = new Date(utcIso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 export const CompanyAttendancePage: React.FC = () => {
   const { t } = usePreferences();
   const [items, setItems] = useState<AttendanceAdminListDto[]>([]);
   const [employees, setEmployees] = useState<EmployeeListItem[]>([]);
+  const [timeZoneId, setTimeZoneId] = useState<string>(DEFAULT_COMPANY_TIMEZONE);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -45,14 +45,16 @@ export const CompanyAttendancePage: React.FC = () => {
       if (toDate) qs.set('to', toDate);
       if (missingOnly) qs.set('missingCheckOutOnly', 'true');
 
-      const [attRes, empRes] = await Promise.all([
+      const [attRes, empRes, settingsRes] = await Promise.all([
         apiRequest<PagedResult<AttendanceAdminListDto>>(`/api/v1/admin/attendance?${qs.toString()}`),
         apiRequest<PagedResult<EmployeeListItem>>('/api/v1/admin/employees?page=1&pageSize=100'),
+        apiRequest<CompanySettingsDto>('/api/v1/admin/settings'),
       ]);
       setItems(attRes.items);
       setTotalPages(attRes.totalPages);
       setTotalCount(attRes.totalCount);
       setEmployees(empRes.items);
+      if (settingsRes?.timeZoneId) setTimeZoneId(settingsRes.timeZoneId);
       if (!mUserId && empRes.items.length > 0) setMUserId(empRes.items[0].id);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load attendance.');
@@ -70,8 +72,8 @@ export const CompanyAttendancePage: React.FC = () => {
     if (row) {
       setMUserId(row.userId);
       setMDate(row.workDate);
-      setMIn(toLocalDateTimeInput(row.checkInUtc));
-      setMOut(toLocalDateTimeInput(row.checkOutUtc));
+      setMIn(toCompanyDateTimeInput(row.checkInUtc, timeZoneId));
+      setMOut(toCompanyDateTimeInput(row.checkOutUtc, timeZoneId));
     } else {
       setMDate(new Date().toISOString().slice(0, 10));
       setMIn('');
@@ -86,8 +88,8 @@ export const CompanyAttendancePage: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
-      const checkInUtc = mIn ? new Date(mIn).toISOString() : null;
-      const checkOutUtc = mOut ? new Date(mOut).toISOString() : null;
+      const checkInUtc = mIn ? companyInputToUtcIso(mIn, timeZoneId) : null;
+      const checkOutUtc = mOut ? companyInputToUtcIso(mOut, timeZoneId) : null;
       if (editing) {
         await apiRequest(`/api/v1/admin/attendance/${editing.id}`, {
           method: 'PUT',
@@ -171,9 +173,9 @@ export const CompanyAttendancePage: React.FC = () => {
                       {row.isManuallyEdited && <span className="badge badge-accent" style={{ marginInlineStart: 6 }}>{t.manualEdited}</span>}
                     </td>
                     <td className="mono">{row.workDate}</td>
-                    <td className="mono">{row.checkInUtc ? new Date(row.checkInUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+                    <td className="mono">{formatCompanyTime(row.checkInUtc, timeZoneId)}</td>
                     <td className="mono">
-                      {row.checkOutUtc ? new Date(row.checkOutUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : row.isMissingCheckOut ? <span className="badge badge-danger">Missing</span> : '—'}
+                      {row.checkOutUtc ? formatCompanyTime(row.checkOutUtc, timeZoneId) : row.isMissingCheckOut ? <span className="badge badge-danger">Missing</span> : '—'}
                     </td>
                     <td>{row.lateMinutes}</td>
                     <td>{row.workedMinutes ?? '—'}</td>

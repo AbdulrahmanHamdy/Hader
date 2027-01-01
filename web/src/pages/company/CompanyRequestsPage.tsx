@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, ClipboardCheck, RefreshCw, X } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
 import { apiRequest, ApiError } from '../../lib/apiClient';
+import { formatCompanyTime } from '../../lib/time';
 import type { CorrectionRequestDto, PagedResult, RequestStatus } from '../../types/api';
 import { EmptyState, ErrorBanner, LoadingState, Modal, Pagination, StatusBadge } from '../../components/UiComponents';
 
 function fmtTime(utc?: string | null): string {
   if (!utc) return '--:--';
-  return new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return formatCompanyTime(utc);
 }
 
 export const CompanyRequestsPage: React.FC = () => {

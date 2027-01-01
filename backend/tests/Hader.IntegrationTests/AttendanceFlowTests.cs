@@ -115,6 +115,61 @@ public sealed class AttendanceFlowTests
         return (await resp.Content.ReadFromJsonAsync<ChallengeResponse>(TestWebApplicationFactory.JsonOptions))!;
     }
 
+    [Fact]
+    public async Task DbReloadedAttendanceTimestamps_AlwaysSerializeWithUtcZSuffix_AndCalculateCairoWorkDateAndLateness()
+    {
+        using var factory = new TestWebApplicationFactory();
+        // Start on 2027-01-01 07:00 UTC (09:00 Africa/Cairo) before issuing tokens
+        factory.Clock.Advance(new DateTime(2027, 1, 1, 7, 0, 0, DateTimeKind.Utc) - factory.Clock.UtcNow);
+        using var adminClient = factory.CreateClient();
+        using var empClient = factory.CreateClient();
+
+        var (adminTokens, adminDevice) = await TestApiHelpers.OnboardUserAsync(
+            adminClient, "admin@hader.test", "AdminTemp#123", "NewAdminPass#999");
+
+        using (adminDevice)
+        {
+            adminClient.SetBearer(adminTokens.AccessToken);
+            var createEmp = await adminClient.PostAsJsonAsync("/api/v1/admin/employees", new CreateEmployeeRequest(
+                "Tarek Nour", "tarek@hader.test", null, UserRole.Employee, "Analyst", "EmpTemp#123"));
+            createEmp.EnsureSuccessStatusCode();
+
+            var (empTokens, empDevice) = await TestApiHelpers.OnboardUserAsync(
+                empClient, "tarek@hader.test", "EmpTemp#123", "NewEmpPass#999");
+
+            using (empDevice)
+            {
+                // Advance 5h 35m -> 2027-01-01 12:35 UTC == 14:35 Africa/Cairo (335m after 09:00 Cairo)
+                factory.Clock.Advance(TimeSpan.FromHours(5) + TimeSpan.FromMinutes(35));
+                empTokens = await RefreshAsync(empClient, empTokens.RefreshToken);
+                empClient.SetBearer(empTokens.AccessToken);
+                adminTokens = await RefreshAsync(adminClient, adminTokens.RefreshToken);
+                adminClient.SetBearer(adminTokens.AccessToken);
+
+                var chIn = await RequestAttendanceChallenge(empClient, ChallengePurpose.CheckIn);
+                var checkInResp = await empClient.PostAsJsonAsync("/api/v1/attendance/check-in", new CheckAttendanceRequest(
+                    chIn.ChallengeId, empDevice.SignNonce(chIn.Nonce), 30.044500m, 31.235712m, 10, false));
+                Assert.Equal(HttpStatusCode.Created, checkInResp.StatusCode);
+
+                // Query DB-reloaded endpoints and verify JSON timestamps keep trailing 'Z'
+                var statusJson = await empClient.GetStringAsync("/api/v1/attendance/status");
+                Assert.Contains("\"checkInUtc\":\"2027-01-01T12:35:00Z\"", statusJson);
+                Assert.Contains("\"workDate\":\"2027-01-01\"", statusJson);
+
+                var historyJson = await empClient.GetStringAsync("/api/v1/attendance/me");
+                Assert.Contains("\"checkInUtc\":\"2027-01-01T12:35:00Z\"", historyJson);
+
+                var adminListJson = await adminClient.GetStringAsync("/api/v1/admin/attendance");
+                Assert.Contains("\"checkInUtc\":\"2027-01-01T12:35:00Z\"", adminListJson);
+
+                var checkedInDto = (await checkInResp.Content.ReadFromJsonAsync<AttendanceDto>(TestWebApplicationFactory.JsonOptions))!;
+                Assert.Equal(new DateOnly(2027, 1, 1), checkedInDto.WorkDate);
+                Assert.Equal(335, checkedInDto.LateMinutes);
+                Assert.Equal(DateTimeKind.Utc, checkedInDto.CheckInUtc!.Value.Kind);
+            }
+        }
+    }
+
     private static async Task<AuthTokenResponse> RefreshAsync(HttpClient client, string refreshToken)
     {
         var resp = await client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequest(refreshToken));

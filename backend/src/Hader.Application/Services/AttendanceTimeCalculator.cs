@@ -4,6 +4,20 @@ namespace Hader.Application.Services;
 
 public static class AttendanceTimeCalculator
 {
+    /// <summary>
+    /// Normalizes incoming or persisted <see cref="DateTime"/> values to UTC without
+    /// mis-shifting values whose <see cref="DateTimeKind"/> is <see cref="DateTimeKind.Local"/>.
+    /// </summary>
+    public static DateTime EnsureUtc(DateTime timestamp) => timestamp.Kind switch
+    {
+        DateTimeKind.Utc => timestamp,
+        DateTimeKind.Local => timestamp.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(timestamp, DateTimeKind.Utc)
+    };
+
+    public static DateTime? EnsureUtc(DateTime? timestamp) =>
+        timestamp.HasValue ? EnsureUtc(timestamp.Value) : null;
+
     public static TimeZoneInfo ResolveTimeZone(string timeZoneId)
     {
         if (string.IsNullOrWhiteSpace(timeZoneId))
@@ -16,7 +30,7 @@ public static class AttendanceTimeCalculator
 
     public static DateOnly GetWorkDate(DateTime utcTimestamp, string timeZoneId)
     {
-        var utc = DateTime.SpecifyKind(utcTimestamp, DateTimeKind.Utc);
+        var utc = EnsureUtc(utcTimestamp);
         var tz = ResolveTimeZone(timeZoneId);
         var local = TimeZoneInfo.ConvertTimeFromUtc(utc, tz);
         return DateOnly.FromDateTime(local);
@@ -41,7 +55,7 @@ public static class AttendanceTimeCalculator
         int approvedLatePermissionMinutes = 0)
     {
         var tz = ResolveTimeZone(settings.TimeZoneId);
-        var utcCheckIn = DateTime.SpecifyKind(checkInUtc, DateTimeKind.Utc);
+        var utcCheckIn = EnsureUtc(checkInUtc);
         var shiftStartUtc = ConvertLocalToUtcSafe(workDate, settings.WorkStartTime, tz);
         var effectiveStartUtc = shiftStartUtc.AddMinutes(Math.Max(0, approvedLatePermissionMinutes));
         var graceDeadlineUtc = effectiveStartUtc.AddMinutes(settings.LateGraceMinutes);
@@ -61,12 +75,15 @@ public static class AttendanceTimeCalculator
             return null;
         }
 
-        if (checkOutUtc.Value < checkInUtc.Value)
+        var utcIn = EnsureUtc(checkInUtc.Value);
+        var utcOut = EnsureUtc(checkOutUtc.Value);
+
+        if (utcOut < utcIn)
         {
             return null;
         }
 
-        return (int)Math.Floor((checkOutUtc.Value - checkInUtc.Value).TotalMinutes);
+        return (int)Math.Floor((utcOut - utcIn).TotalMinutes);
     }
 
     public static int CountExpectedWorkingDays(

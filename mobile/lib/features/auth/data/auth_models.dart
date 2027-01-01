@@ -1,3 +1,5 @@
+import 'package:hader_mobile/core/time/company_time.dart';
+
 enum UserRole {
   employee,
   admin;
@@ -99,7 +101,7 @@ class ChallengeResult {
     return ChallengeResult(
       challengeId: json['challengeId'] as String,
       nonce: json['nonce'] as String,
-      expiresAtUtc: DateTime.parse(json['expiresAtUtc'] as String),
+      expiresAtUtc: CompanyTime.parseUtc(json['expiresAtUtc'] as String),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/corrections/presentation/employee_corrections_screen.dart';
 import 'package:hader_mobile/features/employee/presentation/employee_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
@@ -161,11 +162,12 @@ class EmployeeHistoryTab extends ConsumerWidget {
             )
           else
             ...state.history.map((record) {
+              final tzId = state.status?.timeZoneId;
               final inStr = record.checkInUtc != null
-                  ? DateFormat.Hm().format(record.checkInUtc!.toLocal())
+                  ? CompanyTime.formatTime(record.checkInUtc!, timeZoneId: tzId)
                   : '--:--';
               final outStr = record.checkOutUtc != null
-                  ? DateFormat.Hm().format(record.checkOutUtc!.toLocal())
+                  ? CompanyTime.formatTime(record.checkOutUtc!, timeZoneId: tzId)
                   : '--:--';
               final worked = record.workedMinutes != null
                   ? l10n.hoursMinutesFormat(

@@ -667,8 +667,8 @@ public sealed class AdminService
             }
             : null;
 
-        attendance.CheckInUtc = checkInUtc.HasValue ? DateTime.SpecifyKind(checkInUtc.Value, DateTimeKind.Utc) : null;
-        attendance.CheckOutUtc = checkOutUtc.HasValue ? DateTime.SpecifyKind(checkOutUtc.Value, DateTimeKind.Utc) : null;
+        attendance.CheckInUtc = AttendanceTimeCalculator.EnsureUtc(checkInUtc);
+        attendance.CheckOutUtc = AttendanceTimeCalculator.EnsureUtc(checkOutUtc);
 
         var approvedPermMinutes = await _db.LeaveRequests
             .AsNoTracking()

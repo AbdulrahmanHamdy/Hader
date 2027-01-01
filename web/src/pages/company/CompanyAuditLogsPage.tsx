@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { FileText, RefreshCw } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
 import { apiRequest, ApiError } from '../../lib/apiClient';
+import { formatCompanyDateTime } from '../../lib/time';
 import type { AuditLogDto, PagedResult } from '../../types/api';
 import { EmptyState, ErrorBanner, LoadingState, Pagination } from '../../components/UiComponents';
 
@@ -78,7 +79,7 @@ export const CompanyAuditLogsPage: React.FC = () => {
               <tbody>
                 {items.map((l) => (
                   <tr key={l.id}>
-                    <td className="mono">{new Date(l.createdAtUtc).toLocaleString()}</td>
+                    <td className="mono">{formatCompanyDateTime(l.createdAtUtc)}</td>
                     <td><span className="badge badge-accent">{l.action}</span></td>
                     <td>{l.actorName || 'System'}</td>
                     <td className="mono">{l.entity}</td>

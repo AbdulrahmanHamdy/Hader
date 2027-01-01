@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hader_mobile/core/network/api_exception.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/admin/data/admin_models.dart';
 import 'package:hader_mobile/features/admin/presentation/admin_controller.dart';
 import 'package:hader_mobile/features/auth/data/auth_models.dart';
@@ -137,11 +138,18 @@ class AdminAttendanceTab extends ConsumerWidget {
                       }
 
                       final item = state.attendance[idx];
+                      final tzId = state.settings?.timeZoneId;
                       final inStr = item.checkInUtc != null
-                          ? DateFormat.Hm().format(item.checkInUtc!.toLocal())
+                          ? CompanyTime.formatTime(
+                              item.checkInUtc!,
+                              timeZoneId: tzId,
+                            )
                           : '--:--';
                       final outStr = item.checkOutUtc != null
-                          ? DateFormat.Hm().format(item.checkOutUtc!.toLocal())
+                          ? CompanyTime.formatTime(
+                              item.checkOutUtc!,
+                              timeZoneId: tzId,
+                            )
                           : '--:--';
 
                       return Card(
@@ -291,7 +299,7 @@ class AdminAttendanceTab extends ConsumerWidget {
               Text('${detail.employeeName} (${detail.workDate})'),
               const Divider(height: 20),
               Text(
-                '${l10n.checkedInLabel}: ${detail.checkInUtc != null ? DateFormat.yMd().add_Hm().format(detail.checkInUtc!.toLocal()) : '--'}',
+                '${l10n.checkedInLabel}: ${detail.checkInUtc != null ? CompanyTime.formatDateTime(detail.checkInUtc!, timeZoneId: ref.read(adminControllerProvider).settings?.timeZoneId) : '--'}',
               ),
               if (detail.checkInDistanceMeters != null)
                 Text(
@@ -299,7 +307,7 @@ class AdminAttendanceTab extends ConsumerWidget {
                 ),
               const SizedBox(height: 8),
               Text(
-                '${l10n.checkedOutLabel}: ${detail.checkOutUtc != null ? DateFormat.yMd().add_Hm().format(detail.checkOutUtc!.toLocal()) : '--'}',
+                '${l10n.checkedOutLabel}: ${detail.checkOutUtc != null ? CompanyTime.formatDateTime(detail.checkOutUtc!, timeZoneId: ref.read(adminControllerProvider).settings?.timeZoneId) : '--'}',
               ),
               if (detail.checkOutDistanceMeters != null)
                 Text(
@@ -364,15 +372,20 @@ class _ManualAttendanceDialogState
   void initState() {
     super.initState();
     final existing = widget.existing;
+    final tzId = ref.read(adminControllerProvider).settings?.timeZoneId;
     if (existing != null) {
       _selectedEmployeeId = existing.userId;
       _workDate = DateTime.parse(existing.workDate);
-      _checkInLocal = existing.checkInUtc?.toLocal();
-      _checkOutLocal = existing.checkOutUtc?.toLocal();
+      _checkInLocal = existing.checkInUtc != null
+          ? CompanyTime.toWallClock(existing.checkInUtc!, timeZoneId: tzId)
+          : null;
+      _checkOutLocal = existing.checkOutUtc != null
+          ? CompanyTime.toWallClock(existing.checkOutUtc!, timeZoneId: tzId)
+          : null;
     } else {
       _selectedEmployeeId =
           widget.employees.isNotEmpty ? widget.employees.first.id : null;
-      final now = DateTime.now();
+      final now = CompanyTime.nowWallClock(timeZoneId: tzId);
       _workDate = DateTime(now.year, now.month, now.day);
       _checkInLocal = DateTime(now.year, now.month, now.day, 9, 0);
       _checkOutLocal = DateTime(now.year, now.month, now.day, 17, 0);
@@ -594,19 +607,30 @@ class _ManualAttendanceDialogState
     setState(() => _saving = true);
     try {
       final repo = ref.read(adminRepositoryProvider);
+      final tzId = ref.read(adminControllerProvider).settings?.timeZoneId;
+      DateTime? toUtc(DateTime? wall) => wall == null
+          ? null
+          : CompanyTime.wallClockToUtc(
+              year: wall.year,
+              month: wall.month,
+              day: wall.day,
+              hour: wall.hour,
+              minute: wall.minute,
+              timeZoneId: tzId,
+            );
       if (isEdit) {
         await repo.manualEditAttendance(
           widget.existing!.id,
-          checkInUtc: _checkInLocal?.toUtc(),
-          checkOutUtc: _checkOutLocal?.toUtc(),
+          checkInUtc: toUtc(_checkInLocal),
+          checkOutUtc: toUtc(_checkOutLocal),
           reason: _reasonCtrl.text,
         );
       } else {
         await repo.manualUpsertAttendance(
           userId: _selectedEmployeeId!,
           workDate: DateFormat('yyyy-MM-dd').format(_workDate),
-          checkInUtc: _checkInLocal?.toUtc(),
-          checkOutUtc: _checkOutLocal?.toUtc(),
+          checkInUtc: toUtc(_checkInLocal),
+          checkOutUtc: toUtc(_checkOutLocal),
           reason: _reasonCtrl.text,
         );
       }

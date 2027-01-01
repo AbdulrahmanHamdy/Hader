@@ -210,9 +210,7 @@ public sealed class AnnouncementService
         var admin = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.CompanyId == companyId && u.Id == adminId, ct)
             ?? throw AppException.NotFound("Admin user not found.");
 
-        DateTime? expiresUtc = request.ExpiresAtUtc.HasValue
-            ? DateTime.SpecifyKind(request.ExpiresAtUtc.Value, DateTimeKind.Utc)
-            : null;
+        DateTime? expiresUtc = AttendanceTimeCalculator.EnsureUtc(request.ExpiresAtUtc);
 
         if (expiresUtc.HasValue && expiresUtc.Value <= now)
         {
@@ -291,9 +289,7 @@ public sealed class AnnouncementService
             .FirstOrDefaultAsync(a => a.CompanyId == companyId && a.Id == id, ct)
             ?? throw AppException.NotFound("Announcement not found.");
 
-        DateTime? expiresUtc = request.ExpiresAtUtc.HasValue
-            ? DateTime.SpecifyKind(request.ExpiresAtUtc.Value, DateTimeKind.Utc)
-            : null;
+        DateTime? expiresUtc = AttendanceTimeCalculator.EnsureUtc(request.ExpiresAtUtc);
 
         var oldSnapshot = new
         {

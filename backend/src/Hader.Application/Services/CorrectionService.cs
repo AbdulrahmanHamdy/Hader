@@ -89,12 +89,8 @@ public sealed class CorrectionService
                 "A pending correction request already exists for this date.");
         }
 
-        var proposedIn = request.ProposedCheckInUtc.HasValue
-            ? DateTime.SpecifyKind(request.ProposedCheckInUtc.Value, DateTimeKind.Utc)
-            : (DateTime?)null;
-        var proposedOut = request.ProposedCheckOutUtc.HasValue
-            ? DateTime.SpecifyKind(request.ProposedCheckOutUtc.Value, DateTimeKind.Utc)
-            : (DateTime?)null;
+        var proposedIn = AttendanceTimeCalculator.EnsureUtc(request.ProposedCheckInUtc);
+        var proposedOut = AttendanceTimeCalculator.EnsureUtc(request.ProposedCheckOutUtc);
 
         if (proposedIn.HasValue && AttendanceTimeCalculator.GetWorkDate(proposedIn.Value, settings.TimeZoneId) != request.WorkDate)
         {
@@ -287,12 +283,12 @@ public sealed class CorrectionService
 
         if (entity.ProposedCheckInUtc.HasValue)
         {
-            attendance.CheckInUtc = DateTime.SpecifyKind(entity.ProposedCheckInUtc.Value, DateTimeKind.Utc);
+            attendance.CheckInUtc = AttendanceTimeCalculator.EnsureUtc(entity.ProposedCheckInUtc.Value);
         }
 
         if (entity.ProposedCheckOutUtc.HasValue)
         {
-            attendance.CheckOutUtc = DateTime.SpecifyKind(entity.ProposedCheckOutUtc.Value, DateTimeKind.Utc);
+            attendance.CheckOutUtc = AttendanceTimeCalculator.EnsureUtc(entity.ProposedCheckOutUtc.Value);
         }
 
         if (attendance.CheckOutUtc.HasValue && !attendance.CheckInUtc.HasValue)

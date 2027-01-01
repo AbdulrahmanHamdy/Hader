@@ -1,10 +1,10 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/announcements/data/announcement_models.dart';
 import 'package:hader_mobile/features/announcements/presentation/announcement_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
-import 'package:intl/intl.dart';
 
 class AdminAnnouncementsScreen extends ConsumerStatefulWidget {
   const AdminAnnouncementsScreen({super.key});
@@ -38,7 +38,6 @@ class _AdminAnnouncementsScreenState
     final state = ref.watch(announcementControllerProvider);
     final notifier = ref.read(announcementControllerProvider.notifier);
     final theme = Theme.of(context);
-    final fmt = DateFormat('yyyy-MM-dd HH:mm');
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.announcementsTitle)),
@@ -164,12 +163,12 @@ class _AdminAnnouncementsScreenState
                           spacing: 12,
                           children: [
                             Text(
-                              fmt.format(item.createdAtUtc.toLocal()),
+                              CompanyTime.formatDateTime(item.createdAtUtc),
                               style: theme.textTheme.bodySmall,
                             ),
                             if (item.expiresAtUtc != null)
                               Text(
-                                '${l10n.expiryDateLabel}: ${DateFormat('yyyy-MM-dd').format(item.expiresAtUtc!.toLocal())}',
+                                '${l10n.expiryDateLabel}: ${CompanyTime.formatDate(item.expiresAtUtc!)}',
                                 style: theme.textTheme.bodySmall,
                               ),
                             if (item.hasImage)
@@ -324,7 +323,7 @@ class _AnnouncementFormDialogState
                     child: Text(
                       _expiresAtUtc == null
                           ? l10n.noExpiryLabel
-                          : '${l10n.expiryDateLabel}: ${DateFormat('yyyy-MM-dd').format(_expiresAtUtc!.toLocal())}',
+                          : '${l10n.expiryDateLabel}: ${CompanyTime.formatDate(_expiresAtUtc!)}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),

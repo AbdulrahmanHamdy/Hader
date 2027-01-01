@@ -160,7 +160,8 @@ public sealed class ManualEditAttendanceRequestValidator : AbstractValidator<Man
             .Must(x => !x.CheckOutUtc.HasValue || x.CheckInUtc.HasValue)
             .WithMessage("Check-out cannot be set without a check-in time.");
         RuleFor(x => x)
-            .Must(x => !x.CheckInUtc.HasValue || !x.CheckOutUtc.HasValue || x.CheckOutUtc >= x.CheckInUtc)
+            .Must(x => !x.CheckInUtc.HasValue || !x.CheckOutUtc.HasValue ||
+                AttendanceTimeCalculator.EnsureUtc(x.CheckOutUtc.Value) >= AttendanceTimeCalculator.EnsureUtc(x.CheckInUtc.Value))
             .WithMessage("Check-out time cannot be earlier than check-in time.");
     }
 }
@@ -175,7 +176,8 @@ public sealed class ManualUpsertAttendanceRequestValidator : AbstractValidator<M
             .Must(x => !x.CheckOutUtc.HasValue || x.CheckInUtc.HasValue)
             .WithMessage("Check-out cannot be set without a check-in time.");
         RuleFor(x => x)
-            .Must(x => !x.CheckInUtc.HasValue || !x.CheckOutUtc.HasValue || x.CheckOutUtc >= x.CheckInUtc)
+            .Must(x => !x.CheckInUtc.HasValue || !x.CheckOutUtc.HasValue ||
+                AttendanceTimeCalculator.EnsureUtc(x.CheckOutUtc.Value) >= AttendanceTimeCalculator.EnsureUtc(x.CheckInUtc.Value))
             .WithMessage("Check-out time cannot be earlier than check-in time.");
     }
 }

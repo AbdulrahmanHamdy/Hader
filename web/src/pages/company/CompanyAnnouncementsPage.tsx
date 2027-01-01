@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Megaphone, Pin, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
 import { apiRequest, ApiError } from '../../lib/apiClient';
+import { companyInputToUtcIso, formatCompanyDateTime, toCompanyDateTimeInput } from '../../lib/time';
 import type { AnnouncementDto, AnnouncementsPageDto } from '../../types/api';
 import { EmptyState, ErrorBanner, LoadingState, Modal, Pagination } from '../../components/UiComponents';
 
@@ -53,7 +54,7 @@ export const CompanyAnnouncementsPage: React.FC = () => {
     setTitle(item.title);
     setBody(item.body);
     setIsPinned(item.isPinned);
-    setExpiresAt(item.expiresAtUtc ? item.expiresAtUtc.slice(0, 16) : '');
+    setExpiresAt(toCompanyDateTimeInput(item.expiresAtUtc));
     setImageFile(null);
     setFormOpen(true);
   };
@@ -67,7 +68,7 @@ export const CompanyAnnouncementsPage: React.FC = () => {
       fd.append('Title', title);
       fd.append('Body', body);
       fd.append('IsPinned', String(isPinned));
-      if (expiresAt) fd.append('ExpiresAtUtc', new Date(expiresAt).toISOString());
+      if (expiresAt) fd.append('ExpiresAtUtc', companyInputToUtcIso(expiresAt));
       if (imageFile) fd.append('Image', imageFile);
 
       if (editing) {
@@ -142,8 +143,8 @@ export const CompanyAnnouncementsPage: React.FC = () => {
                 </div>
                 <p style={{ margin: '0 0 8px', whiteSpace: 'pre-wrap' }}>{a.body}</p>
                 <div className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  {a.createdByName} • {new Date(a.createdAtUtc).toLocaleString()}
-                  {a.expiresAtUtc ? ` • ${t.expiresAt}: ${new Date(a.expiresAtUtc).toLocaleString()}` : ''}
+                  {a.createdByName} • {formatCompanyDateTime(a.createdAtUtc)}
+                  {a.expiresAtUtc ? ` • ${t.expiresAt}: ${formatCompanyDateTime(a.expiresAtUtc)}` : ''}
                 </div>
               </div>
             ))}

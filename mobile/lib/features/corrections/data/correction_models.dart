@@ -1,3 +1,4 @@
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/leave/data/leave_models.dart';
 
 class CorrectionRequestItem {
@@ -43,25 +44,15 @@ class CorrectionRequestItem {
       employeeEmail: json['employeeEmail'] as String,
       attendanceId: json['attendanceId'] as String?,
       workDate: json['workDate'] as String,
-      originalCheckInUtc: json['originalCheckInUtc'] != null
-          ? DateTime.parse(json['originalCheckInUtc'] as String)
-          : null,
-      originalCheckOutUtc: json['originalCheckOutUtc'] != null
-          ? DateTime.parse(json['originalCheckOutUtc'] as String)
-          : null,
-      proposedCheckInUtc: json['proposedCheckInUtc'] != null
-          ? DateTime.parse(json['proposedCheckInUtc'] as String)
-          : null,
-      proposedCheckOutUtc: json['proposedCheckOutUtc'] != null
-          ? DateTime.parse(json['proposedCheckOutUtc'] as String)
-          : null,
+      originalCheckInUtc: CompanyTime.tryParseUtc(json['originalCheckInUtc']),
+      originalCheckOutUtc: CompanyTime.tryParseUtc(json['originalCheckOutUtc']),
+      proposedCheckInUtc: CompanyTime.tryParseUtc(json['proposedCheckInUtc']),
+      proposedCheckOutUtc: CompanyTime.tryParseUtc(json['proposedCheckOutUtc']),
       reason: json['reason'] as String,
       status: RequestStatus.fromApi(json['status'] as String),
       rejectionReason: json['rejectionReason'] as String?,
-      createdAtUtc: DateTime.parse(json['createdAtUtc'] as String),
-      reviewedAtUtc: json['reviewedAtUtc'] != null
-          ? DateTime.parse(json['reviewedAtUtc'] as String)
-          : null,
+      createdAtUtc: CompanyTime.parseUtc(json['createdAtUtc'] as String),
+      reviewedAtUtc: CompanyTime.tryParseUtc(json['reviewedAtUtc']),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
 
 enum LeaveType {
@@ -148,10 +149,8 @@ class LeaveRequestItem {
       hasAttachment: (json['hasAttachment'] as bool?) ?? false,
       attachmentFileName: json['attachmentFileName'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
-      createdAtUtc: DateTime.parse(json['createdAtUtc'] as String),
-      reviewedAtUtc: json['reviewedAtUtc'] != null
-          ? DateTime.parse(json['reviewedAtUtc'] as String)
-          : null,
+      createdAtUtc: CompanyTime.parseUtc(json['createdAtUtc'] as String),
+      reviewedAtUtc: CompanyTime.tryParseUtc(json['reviewedAtUtc']),
     );
   }
 }

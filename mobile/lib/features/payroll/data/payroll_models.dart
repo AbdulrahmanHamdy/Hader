@@ -1,3 +1,5 @@
+import 'package:hader_mobile/core/time/company_time.dart';
+
 enum LateDeductionMode {
   none('None'),
   perMinuteProportional('PerMinuteProportional'),
@@ -70,7 +72,7 @@ class PayrollRule {
           (json['overtimeThresholdMinutes'] as num?)?.toInt() ?? 30,
       overtimeRateMultiplier:
           (json['overtimeRateMultiplier'] as num?)?.toDouble() ?? 1.5,
-      updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String),
+      updatedAtUtc: CompanyTime.parseUtc(json['updatedAtUtc'] as String),
     );
   }
 
@@ -116,9 +118,7 @@ class SalaryProfileItem {
       baseSalary: (json['baseSalary'] as num?)?.toDouble() ?? 0.0,
       currency: (json['currency'] as String?) ?? 'EGP',
       effectiveFrom: json['effectiveFrom'] as String?,
-      updatedAtUtc: json['updatedAtUtc'] != null
-          ? DateTime.parse(json['updatedAtUtc'] as String)
-          : null,
+      updatedAtUtc: CompanyTime.tryParseUtc(json['updatedAtUtc']),
     );
   }
 }
@@ -241,10 +241,8 @@ class PayrollRun {
       status: PayrollRunStatus.fromApi(json['status'] as String?),
       rulesSnapshot:
           PayrollRule.fromJson(json['rulesSnapshot'] as Map<String, dynamic>),
-      generatedAtUtc: DateTime.parse(json['generatedAtUtc'] as String),
-      lockedAtUtc: json['lockedAtUtc'] != null
-          ? DateTime.parse(json['lockedAtUtc'] as String)
-          : null,
+      generatedAtUtc: CompanyTime.parseUtc(json['generatedAtUtc'] as String),
+      lockedAtUtc: CompanyTime.tryParseUtc(json['lockedAtUtc']),
       items: rawItems
           .map((e) => PayrollItem.fromJson(e as Map<String, dynamic>))
           .toList(),

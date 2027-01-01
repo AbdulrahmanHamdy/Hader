@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hader_mobile/core/location/location_service.dart';
+import 'package:hader_mobile/core/time/company_time.dart';
 import 'package:hader_mobile/features/employee/presentation/employee_controller.dart';
 import 'package:hader_mobile/l10n/app_localizations.dart';
-import 'package:intl/intl.dart';
 
 class EmployeeHomeTab extends ConsumerWidget {
   const EmployeeHomeTab({super.key});
@@ -107,14 +107,20 @@ class EmployeeHomeTab extends ConsumerWidget {
                         Expanded(
                           child: _MetricTile(
                             label: l10n.checkedInLabel,
-                            value: _formatLocalTime(today.checkInUtc!),
+                            value: _formatCompanyTime(
+                              today.checkInUtc!,
+                              status?.timeZoneId,
+                            ),
                           ),
                         ),
                         Expanded(
                           child: _MetricTile(
                             label: l10n.checkedOutLabel,
                             value: today.checkOutUtc != null
-                                ? _formatLocalTime(today.checkOutUtc!)
+                                ? _formatCompanyTime(
+                                    today.checkOutUtc!,
+                                    status?.timeZoneId,
+                                  )
                                 : '--:--',
                           ),
                         ),
@@ -192,8 +198,8 @@ class EmployeeHomeTab extends ConsumerWidget {
     );
   }
 
-  String _formatLocalTime(DateTime utc) {
-    return DateFormat.Hm().format(utc.toLocal());
+  String _formatCompanyTime(DateTime utc, String? timeZoneId) {
+    return CompanyTime.formatTime(utc, timeZoneId: timeZoneId);
   }
 }
 

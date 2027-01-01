@@ -1,3 +1,5 @@
+import 'package:hader_mobile/core/time/company_time.dart';
+
 class AnnouncementItem {
   final String id;
   final String title;
@@ -56,20 +58,14 @@ class AnnouncementItem {
       title: (json['title'] as String?) ?? '',
       body: (json['body'] as String?) ?? '',
       isPinned: (json['isPinned'] as bool?) ?? false,
-      expiresAtUtc: json['expiresAtUtc'] != null
-          ? DateTime.parse(json['expiresAtUtc'] as String)
-          : null,
+      expiresAtUtc: CompanyTime.tryParseUtc(json['expiresAtUtc']),
       hasImage: (json['hasImage'] as bool?) ?? false,
       imageFileName: json['imageFileName'] as String?,
       createdByName: (json['createdByName'] as String?) ?? '',
-      createdAtUtc: DateTime.parse(json['createdAtUtc'] as String),
-      updatedAtUtc: json['updatedAtUtc'] != null
-          ? DateTime.parse(json['updatedAtUtc'] as String)
-          : null,
+      createdAtUtc: CompanyTime.parseUtc(json['createdAtUtc'] as String),
+      updatedAtUtc: CompanyTime.tryParseUtc(json['updatedAtUtc']),
       isRead: (json['isRead'] as bool?) ?? false,
-      readAtUtc: json['readAtUtc'] != null
-          ? DateTime.parse(json['readAtUtc'] as String)
-          : null,
+      readAtUtc: CompanyTime.tryParseUtc(json['readAtUtc']),
       isExpired: (json['isExpired'] as bool?) ?? false,
     );
   }
